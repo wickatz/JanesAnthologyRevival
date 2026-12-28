@@ -15,6 +15,7 @@ mod aim_box;
 mod aircraft;
 mod aircraft_animation;
 mod aircraft_animation_probe;
+mod aircraft_measurements;
 mod airfield_audit;
 mod airfield_lights;
 mod airfield_sheets;
@@ -12054,6 +12055,7 @@ fn run(event_loop: &mut Option<EventLoop<()>>, session: Session) -> AppResult<Ou
     let mut validate_ordnance = false;
     let mut wing_loadout_probe = None;
     let mut animation_probe: Option<std::path::PathBuf> = None;
+    let mut measurements: Option<std::path::PathBuf> = None;
     let mut sensor_summary = false;
     let mut validate_weather = false;
     let mut validate_maps = false;
@@ -13094,6 +13096,9 @@ fn run(event_loop: &mut Option<EventLoop<()>>, session: Session) -> AppResult<Ou
             "--validate-tanks" => validate_tanks = true,
             "--validate-wing-loadout" => wing_loadout_probe = Some(PathBuf::from(args.next().ok_or("--validate-wing-loadout needs an output directory")?)),
             "--validate-ordnance" => validate_ordnance = true,
+            "--aircraft-measurements" => {
+                measurements = Some(args.next().ok_or("--aircraft-measurements needs an output file")?.into());
+            }
             "--animation-probe" => {
                 animation_probe = Some(args.next().ok_or("--animation-probe needs an output directory")?.into());
             }
@@ -13568,6 +13573,7 @@ Weather: --weather-condition 0..5 selects one of the six source choices (clear, 
         && wing_loadout_probe.is_none()
         && !validate_ordnance
         && animation_probe.is_none()
+        && measurements.is_none()
         && !validate_weather
         && !validate_maps
         && !validate_ils
@@ -13702,6 +13708,10 @@ Weather: --weather-condition 0..5 selects one of the six source choices (clear, 
     };
     diagnostics::stage_done();
     if import_only {
+        return Ok(Outcome::Done);
+    }
+    if let Some(out) = measurements {
+        aircraft_measurements::run(&assets.theater_resources, &out)?;
         return Ok(Outcome::Done);
     }
     if let Some(out) = animation_probe {
