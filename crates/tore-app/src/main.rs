@@ -115,6 +115,7 @@ mod missile_sag;
 mod missile_study;
 mod mission_brief;
 mod mission_timer;
+mod model_renderer;
 mod multiplayer_menu;
 mod navigation;
 mod net;

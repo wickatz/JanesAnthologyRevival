@@ -154,7 +154,26 @@ pub(crate) const UNIFORM_BYTES: u64 = 2080;
 /// daylight palette, then `LUT_ROWS` rows of band haze colours.
 const PALETTE_ROWS: u32 = 128;
 const LUT_ROWS: usize = PALETTE_ROWS as usize - 12;
-type AircraftBatch = (wgpu::BindGroup, wgpu::Buffer, u32);
+type AircraftBatch = (
+    wgpu::BindGroup,
+    wgpu::Buffer,
+    u32,
+    Option<crate::model_renderer::Batch>,
+);
+/// The shader source shared by the world's passes.
+pub(crate) fn world_shader() -> String {
+    [
+        include_str!("surface_lighting.wgsl"),
+        include_str!("terrain.wgsl"),
+        include_str!("spotting.wgsl"),
+        include_str!("countermeasures.wgsl"),
+        include_str!("gun_flash.wgsl"),
+        include_str!("airfield_lights.wgsl"),
+        include_str!("night_glow.wgsl"),
+        include_str!("grass_blades.wgsl"),
+    ]
+    .join("\n")
+}
 /// One other aircraft inside a geometry batch, for the spotting aid: its
 /// vertex range, presented position and airframe extent in feet.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -224,6 +243,8 @@ pub struct SimRenderer {
     /// The night glow of explosions and fires (nr-fx3).
     glow_points: crate::night_glow::Points,
     battle: Option<(wgpu::Buffer, u32)>,
+    battle_models: Option<crate::model_renderer::Batch>,
+    models: crate::model_renderer::Renderer,
     battle_contacts: Vec<Contact>,
     airports: Option<(wgpu::Buffer, u32)>,
     airport_lines: Option<(wgpu::Buffer, u32)>,
@@ -259,7 +280,7 @@ pub struct SimRenderer {
     seam_tints: wgpu::TextureView,
     seam_sampler: wgpu::Sampler,
     canopy_visible: bool,
-    aircraft: Option<(wgpu::BindGroup, wgpu::Buffer, u32)>,
+    aircraft: Option<AircraftBatch>,
     bind: wgpu::BindGroup,
     celestial_vertices: wgpu::Buffer,
     cloud_vertices: wgpu::Buffer,
@@ -756,22 +777,10 @@ impl SimRenderer {
     ) -> Self {
         crate::vegetation_limits::validate(scenery, &device.limits())
             .expect("scene resources must fit device limits before upload");
+        let world = world_shader();
         let shader = device.named_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Simulation terrain"),
-            source: wgpu::ShaderSource::Wgsl(
-                format!(
-                    "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
-                    include_str!("surface_lighting.wgsl"),
-                    include_str!("terrain.wgsl"),
-                    include_str!("spotting.wgsl"),
-                    include_str!("countermeasures.wgsl"),
-                    include_str!("gun_flash.wgsl"),
-                    include_str!("airfield_lights.wgsl"),
-                    include_str!("night_glow.wgsl"),
-                    include_str!("grass_blades.wgsl")
-                )
-                .into(),
-            ),
+            source: wgpu::ShaderSource::Wgsl(world.as_str().into()),
         });
         // Compute sees the material too: the blade grass candidate pass.
         let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -887,6 +896,14 @@ impl SimRenderer {
             samples,
             &material_layout,
             &lighting.layout,
+        );
+        let models = crate::model_renderer::Renderer::new(
+            device,
+            &world,
+            format,
+            samples,
+            &material_layout,
+            &lighting,
         );
         let fill = scenery.fill.as_ref().map(|art| {
             crate::fill_renderer::FillRenderer::new(
@@ -1195,6 +1212,8 @@ impl SimRenderer {
             seam_sampler,
             canopy_visible: false,
             aircraft: None,
+            battle_models: None,
+            models,
             dummies: Vec::new(),
             spot_instances: Self::spot_buffer(device, 16),
             celestial_vertices,
@@ -1302,6 +1321,15 @@ impl SimRenderer {
                 }),
                 0,
             ));
+        }
+        // Targets share the ownship's airframe, so its model too.
+        if self.battle_models.is_none()
+            && let Some((_, _, _, Some(own))) = &self.aircraft
+        {
+            self.battle_models = Some(own.sibling(device));
+        }
+        if let Some(models) = &mut self.battle_models {
+            models.update(Some(device), queue, vertices);
         }
         if let Some((buffer, count)) = &mut self.battle {
             let length = vertices.len().min((8 * 1024 * 1024 / 4 / 30) * 30);
@@ -1478,6 +1506,7 @@ impl SimRenderer {
     pub fn clear_aircraft(&mut self) {
         self.escapees = None;
         self.aircraft = None;
+        self.battle_models = None;
         self.canopy_visible = false;
     }
     pub fn aircraft(
@@ -1494,6 +1523,20 @@ impl SimRenderer {
             hornet.engine_material.as_ref(),
             vertices,
         );
+        if let Some((_, _, _, models)) = &mut self.aircraft {
+            let current = models
+                .as_ref()
+                .is_some_and(|batch| batch.of(hornet.detailed.as_ref()));
+            if !current {
+                *models = hornet
+                    .detailed
+                    .as_ref()
+                    .map(|model| self.models.batch(device, queue, model));
+            }
+            if let Some(models) = models {
+                models.update(Some(device), queue, vertices);
+            }
+        }
     }
     pub fn escapees(
         &mut self,
@@ -1632,9 +1675,9 @@ impl SimRenderer {
                 usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
-            self.aircraft = Some((bind, buffer, 0));
+            self.aircraft = Some((bind, buffer, 0, None));
         }
-        if let Some((_, buffer, count)) = &mut self.aircraft {
+        if let Some((_, buffer, count, _)) = &mut self.aircraft {
             if vertices.len() as u64 * 4 > buffer.size() {
                 *buffer = device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("Aircraft formation poses"),
@@ -1653,7 +1696,10 @@ impl SimRenderer {
     }
     pub fn update_aircraft_vertices(&mut self, queue: &wgpu::Queue, vertices: &[f32]) {
         self.aircraft_visible = true;
-        if let Some((_, buffer, count)) = &mut self.aircraft {
+        if let Some((_, buffer, count, models)) = &mut self.aircraft {
+            if let Some(models) = models {
+                models.update(None, queue, vertices);
+            }
             // The main view has already sized the buffer for this aircraft.
             assert!(vertices.len() as u64 * 4 <= buffer.size());
             if !vertices.is_empty() {
@@ -1703,6 +1749,13 @@ impl SimRenderer {
             samples,
             &self.material_layout,
             &self.lighting.layout,
+        );
+        self.models.rebuild(
+            device,
+            self.format,
+            samples,
+            &self.material_layout,
+            &self.lighting,
         );
         if let Some(vegetation) = &mut self.vegetation {
             vegetation.rebuild(
@@ -2392,13 +2445,13 @@ impl SimRenderer {
                     &self.bounds.surface_units,
                 ));
             }
-            if let Some((bind, buffer, count)) = &self.aircraft {
+            if let Some((bind, buffer, count, _)) = &self.aircraft {
                 objects.push(caster(bind, buffer, *count, &self.bounds.aircraft));
                 if let Some((buffer, count)) = &self.battle {
                     objects.push(caster(bind, buffer, *count, &self.bounds.battle));
                 }
             }
-            for (_, (bind, buffer, count), _, shape) in &self.dummies {
+            for (_, (bind, buffer, count, _), _, shape) in &self.dummies {
                 objects.push(caster(bind, buffer, *count, shape));
             }
             self.lighting.draw(
@@ -2422,6 +2475,15 @@ impl SimRenderer {
             if let Some(fill) = &self.fill {
                 fill.draw_shadows(&self.lighting, encoder, &self.bind);
             }
+            let models: Vec<_> = self
+                .aircraft
+                .iter()
+                .chain(self.dummies.iter().map(|(_, batch, _, _)| batch))
+                .filter_map(|(_, _, _, models)| models.as_ref())
+                .chain(self.battle_models.as_ref())
+                .collect();
+            self.models
+                .draw_shadows(&self.lighting, encoder, &self.bind, &models);
             if let Some(vegetation) = &self.vegetation {
                 vegetation.draw_shadows(&self.lighting, encoder, &self.bind);
             }
@@ -2437,10 +2499,10 @@ impl SimRenderer {
             && self.options.spotting_aid.strength() > 0.;
         let mut others: Vec<(&wgpu::BindGroup, &wgpu::Buffer, &[Contact])> = Vec::new();
         if rim {
-            if let (Some((bind, _, _)), Some((buffer, _))) = (&self.aircraft, &self.battle) {
+            if let (Some((bind, _, _, _)), Some((buffer, _))) = (&self.aircraft, &self.battle) {
                 others.push((bind, buffer, &self.battle_contacts));
             }
-            for (_, (bind, buffer, _), contacts, _) in &self.dummies {
+            for (_, (bind, buffer, _, _), contacts, _) in &self.dummies {
                 others.push((bind, buffer, contacts));
             }
             others.retain(|(_, _, contacts)| !contacts.is_empty());
@@ -2570,7 +2632,7 @@ impl SimRenderer {
         }
         drop(phase_log);
         let phase_log = crate::frame_log::span(crate::frame_log::Phase::Cities);
-        if let Some((bind, buffer, count)) = &self.escapees {
+        if let Some((bind, buffer, count, _)) = &self.escapees {
             pass.set_pipeline(&self.p.pipeline);
             pass.set_bind_group(0, bind, &[]);
             pass.set_vertex_buffer(0, buffer.slice(..));
@@ -2611,7 +2673,7 @@ impl SimRenderer {
         drop(phase_log);
         let phase_log = crate::frame_log::span(crate::frame_log::Phase::Aircraft);
         pass.set_pipeline(&self.p.pipeline);
-        if let Some((bind, vertices, count)) = &self.aircraft {
+        if let Some((bind, vertices, count, models)) = &self.aircraft {
             pass.set_bind_group(0, bind, &[]);
             pass.set_vertex_buffer(0, vertices.slice(..));
             if self.aircraft_visible {
@@ -2623,8 +2685,21 @@ impl SimRenderer {
                 crate::frame_log::count(crate::frame_log::Count::WorldDraws, 1);
                 pass.draw(0..*count, 0..1);
             }
+            if self.aircraft_visible
+                && let Some(models) = models
+            {
+                self.models.draw(&mut pass, bind, models);
+            }
+            if let Some(models) = &self.battle_models {
+                self.models.draw(&mut pass, bind, models);
+                self.models.draw_glass(&mut pass, bind, models);
+            }
         }
-        for (_, (bind, vertices, count), _, _) in &self.dummies {
+        for (_, (bind, vertices, count, models), _, _) in &self.dummies {
+            if let Some(models) = models {
+                self.models.draw(&mut pass, bind, models);
+                self.models.draw_glass(&mut pass, bind, models);
+            }
             pass.set_pipeline(&self.p.pipeline);
             pass.set_bind_group(0, bind, &[]);
             pass.set_vertex_buffer(0, vertices.slice(..));
@@ -2637,8 +2712,13 @@ impl SimRenderer {
             crate::frame_log::count(crate::frame_log::Count::WorldDraws, 1);
             pass.draw(0..*count, 0..1);
         }
+        if self.aircraft_visible
+            && let Some((bind, _, _, Some(models))) = &self.aircraft
+        {
+            self.models.draw_glass(&mut pass, bind, models);
+        }
         if self.canopy_visible
-            && let Some((bind, vertices, count)) = &self.aircraft
+            && let Some((bind, vertices, count, _)) = &self.aircraft
         {
             pass.set_bind_group(0, bind, &[]);
             pass.set_vertex_buffer(0, vertices.slice(..));
@@ -2933,7 +3013,7 @@ mod lighting_tests {
                         usage: wgpu::BufferUsages::VERTEX,
                     })
                 };
-                renderer.aircraft = Some((renderer.bind.clone(), vertex(&aircraft), 6));
+                renderer.aircraft = Some((renderer.bind.clone(), vertex(&aircraft), 6, None));
                 if pavement > 0 {
                     let mut apron = plane(0., 20_000.);
                     if pavement == 2 {
@@ -3465,8 +3545,12 @@ mod lighting_tests {
                         contents: &bytes(&object),
                         usage: wgpu::BufferUsages::VERTEX,
                     });
-                    renderer.aircraft =
-                        Some((renderer.bind.clone(), buffer, (object.len() / 10) as u32));
+                    renderer.aircraft = Some((
+                        renderer.bind.clone(),
+                        buffer,
+                        (object.len() / 10) as u32,
+                        None,
+                    ));
                     renderer.bounds.aircraft = CasterShape::of(&object);
                 }
                 if !terrain_caster {
@@ -3815,4 +3899,4 @@ mod lighting_tests {
 
 #[cfg(test)]
 #[path = "sim_renderer_graphics_tests.rs"]
-mod graphics_tests;
+pub(crate) mod graphics_tests;

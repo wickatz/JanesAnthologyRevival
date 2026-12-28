@@ -416,16 +416,16 @@ fn placed_vertex(position:vec3<f32>,p:vec3<f32>,uv:vec2<f32>,layer:f32,color:vec
 @vertex fn vertex(@location(0) position:vec3<f32>,@location(1) uv:vec2<f32>,@location(2) layer:f32,@location(3) color:vec3<f32>,@location(4) index:f32)->VertexOut {
  return world_vertex(position,uv,layer,color,index);
 }
-// Matches aircraft.rs; no other vertex uses this index.
-const SMOOTH_NORMAL:f32=-40.0;
+// Imported geometry hidden behind a detailed exterior: only the spotting aid
+// draws it (OUTLINE_LAYER in detailed_model.rs).
+const OUTLINE_LAYER:f32=-12.0;
 // Aircraft, pilots, weapons and debris: `position` is relative to the origin.
 @vertex fn object_vertex(@location(0) position:vec3<f32>,@location(1) uv:vec2<f32>,@location(2) layer:f32,@location(3) color:vec3<f32>,@location(4) index:f32)->VertexOut {
  let gun_ribbon=layer == -8.0 && index < -2.0;
  // Signed side vectors are geometry, not sRGB; do not decode them as art.
- var out=placed_vertex(position+scene.origin.xyz,position-scene.local_eye.xyz,uv,layer,select(color,vec3<f32>(1.0),gun_ribbon||index==SMOOTH_NORMAL),select(index,0.0,index==SMOOTH_NORMAL));
+ var out=placed_vertex(position+scene.origin.xyz,position-scene.local_eye.xyz,uv,layer,select(color,vec3<f32>(1.0),gun_ribbon),index);
+ if layer==OUTLINE_LAYER {out.clip=vec4<f32>(0.0,0.0,-1.0,1.0);return out;}
  out.heat=1.0;
- // A detailed exterior carries its smooth normal where others carry a color.
- if index==SMOOTH_NORMAL {out.terrain_normal=color;out.heat=1.5;}
  if gun_ribbon {
   // Gun ribbon payload, shared by live, network and replay snapshots.
   let green=index < -22.0;
@@ -977,14 +977,6 @@ fn engine_color(uv:vec2<f32>,heat:f32)->vec3<f32> {
  return mix(mix(engine_texel(base,heat),engine_texel(base+vec2<i32>(1,0),heat),t.x),
             mix(engine_texel(base+vec2<i32>(0,1),heat),engine_texel(base+vec2<i32>(1,1),heat),t.x),t.y);
 }
-// The interpolated normal of a detailed exterior, turned toward the viewer, or
-// the flat facet normal of everything else.
-fn object_normal(in:VertexOut)->vec3<f32>{
- let facet=surface_normal(in.direction);
- if in.heat!=1.5 {return facet;}
- let smooth_normal=in.terrain_normal*inverseSqrt(max(dot(in.terrain_normal,in.terrain_normal),0.00000001));
- return select(smooth_normal,-smooth_normal,dot(smooth_normal,facet)<0.0);
-}
 fn aircraft_color(in:VertexOut,normal:vec3<f32>)->vec4<f32>{
  var color=in.color;
  var albedo=in.albedo;
@@ -993,7 +985,7 @@ fn aircraft_color(in:VertexOut,normal:vec3<f32>)->vec4<f32>{
  let flame=in.layer == -6.0 || in.layer == -7.0;
  if flame {color=in.albedo;}
  if in.layer<=-3.0 && in.layer>=-4.0 {color=engine_color(in.uv,clamp(-in.layer-3.0,0.0,1.0));albedo=color;}
- if in.layer>=0.0 || in.layer == -2.0 || in.layer == -5.0 || in.layer == -7.0 || in.layer == -10.0 {
+ if in.layer>=0.0 || in.layer == -2.0 || in.layer == -5.0 || in.layer == -7.0 {
   var remaps=vec2<f32>(-1.0);if in.fog_enabled!=0u && !flame {remaps=ray_rows(in.distance,in.altitude);}
   let tex=sample_tile(in.uv,i32(max(in.layer,0.0)),select(0,base_row(),flame),-1,in.light_row,remaps);
   if (in.layer == -2.0 || in.layer == -7.0) && tex.a < 0.5 { discard; }
@@ -1017,7 +1009,7 @@ fn aircraft_color(in:VertexOut,normal:vec3<f32>)->vec4<f32>{
 // Glazing composites after opaque geometry. The depth prepass selects one
 // nearest surface, avoiding compounded opacity through overlapping glass.
 @fragment fn fragment(in:VertexOut)->@location(0) vec4<f32>{
- let normal=object_normal(in);
+ let normal=surface_normal(in.direction);
  if in.layer == -5.0 || in.layer == -8.0 {discard;}
  return aircraft_color(in,normal);
 }
@@ -1477,7 +1469,7 @@ fn airport_color(in:VertexOut)->vec4<f32>{
  return aircraft_color(in,surface_normal(in.direction));
 }
 @fragment fn canopy_fragment(in:VertexOut)->@location(0) vec4<f32>{
- let normal=object_normal(in);
+ let normal=surface_normal(in.direction);
  if in.layer != -5.0 {discard;}
  return vec4<f32>(aircraft_color(in,normal).rgb,0.75);
 }

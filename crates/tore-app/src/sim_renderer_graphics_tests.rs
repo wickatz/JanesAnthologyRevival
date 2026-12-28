@@ -116,7 +116,7 @@ fn gpu_runtime_graphics_changes_keep_sun_and_spotting_valid() {
                 contents: &bytes(&vertices),
                 usage: wgpu::BufferUsages::VERTEX,
             });
-            renderer.aircraft = Some((renderer.bind.clone(), buffer.clone(), 6));
+            renderer.aircraft = Some((renderer.bind.clone(), buffer.clone(), 6, None));
             renderer.battle = Some((buffer, 6));
             renderer.battle_contacts = vec![Contact::new(0, 6, [0., 4500., 0.], 112.).unwrap()];
             let levels: Vec<_> = AntiAliasing::ALL
@@ -217,4 +217,149 @@ fn plane(y: f32, radius: f32) -> Vec<f32> {
     .into_iter()
     .flat_map(|(x, z)| [x * radius, y, z * radius, 0., 0., -1., 0.6, 0.6, 0.6, -1.])
     .collect()
+}
+
+/// See `model_renderer::tests::gpu_model_preview`.
+pub(crate) fn model_preview(model: &str, views: &str) {
+    let (folder, stem) = model.split_once(' ').unwrap();
+    let mut s = crate::scenery::tests::scenery();
+    s.palette = std::array::from_fn(|i| [i as u8; 3]);
+    s.fog_palette = vec![s.palette; 10];
+    s.vertices = plane(0., 60_000.);
+    for v in s.vertices.chunks_exact_mut(10) {
+        v[6..9].copy_from_slice(&[0.42, 0.45, 0.33]);
+    }
+    // Weather tables that change no color.
+    s.texture_indices = (0..65536).map(|i| i as u8).collect();
+    s.sky_indices = s.texture_indices.clone();
+    let model = crate::detailed_model::Model::read_from(folder.as_ref(), stem, &s.palette)
+        .unwrap()
+        .unwrap();
+    let mut module =
+        tore_formats::weather::Module::parse(&tore_formats::weather::synthetic_module(1)).unwrap();
+    module.base = std::array::from_fn(|i| [(i / 4) as u8; 3]);
+    let l = &mut module.layers[0];
+    (l.flags, l.start_seconds, l.end_seconds) = (8, 0, 86399);
+    (l.sunrise_seconds, l.sunset_seconds) = (0, 86400);
+    let mut w = tore_world::test_support::terrain();
+    w.weather = tore_sim::environment::Environment::new(
+        tore_sim::environment::Configuration::new(module, 10, 0, 0, None).unwrap(),
+    );
+    pollster::block_on(async {
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::default());
+        let adapter = instance.request_adapter(&Default::default()).await.unwrap();
+        let (device, queue) = adapter.request_device(&Default::default()).await.unwrap();
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let options = Options::default();
+        let mut renderer = SimRenderer::new(&device, &queue, format, &s, options, 4);
+        for line in views.lines() {
+            let words: Vec<_> = line.split_whitespace().collect();
+            let number = |i: usize| words[i].parse::<f64>().unwrap();
+            let mut state =
+                crate::flight::State::new(&tore_world::test_support::profile(), [0.; 3]).unwrap();
+            (state.gear, state.flaps, state.brake) = (0., 0., 0.);
+            state.engine = true;
+            state.throttle = 0.;
+            for word in &words[4..] {
+                let (name, value) = word.split_once('=').unwrap();
+                let value: f64 = value.parse().unwrap();
+                match name {
+                    "gear" => state.gear = value,
+                    "flaps" => state.flaps = value,
+                    "brake" => state.brake = value,
+                    "aileron" => state.aileron = value,
+                    "elevator" => state.elevator = value,
+                    "rudder" => state.rudder = value,
+                    "hook" => state.hook = value,
+                    "bay" => state.bay = value,
+                    "exhaust" => (state.exhaust, state.throttle) = (value, value),
+                    _ => panic!("{name}"),
+                }
+            }
+            let third = 1. / 3.;
+            let height = 3000.;
+            let mut vertices = Vec::new();
+            let root = [
+                [third, 0., 0., 0.],
+                [0., 0., third, height],
+                [0., third, 0., 0.],
+            ];
+            model.place(&state, &root, &mut vertices);
+            let mut batch = renderer.models.batch(&device, &queue, &model);
+            batch.update(Some(&device), &queue, &vertices);
+            let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("Model preview placements"),
+                contents: &bytes(&vertices),
+                usage: wgpu::BufferUsages::VERTEX,
+            });
+            let count = (vertices.len() / 10) as u32;
+            renderer.aircraft = Some((renderer.bind.clone(), buffer, count, Some(batch)));
+            renderer.aircraft_visible = true;
+            let (yaw, pitch, away) = (number(1).to_radians(), number(2).to_radians(), number(3));
+            let mut camera = Camera::new();
+            camera.yaw = yaw as f32;
+            camera.pitch = pitch as f32;
+            camera.position = [
+                -yaw.sin() * pitch.cos() * away,
+                f64::from(height) - pitch.sin() * away,
+                -yaw.cos() * pitch.cos() * away,
+            ];
+            camera.zoom = 3.4;
+            let size = [1280, 800];
+            let output = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("Model preview"),
+                size: wgpu::Extent3d {
+                    width: size[0],
+                    height: size[1],
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+                view_formats: &[],
+            });
+            let pixels = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("Model preview pixels"),
+                size: u64::from(size[0] * size[1] * 4),
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            });
+            let mut encoder = device.create_command_encoder(&Default::default());
+            renderer.draw_view(
+                &device,
+                &queue,
+                &mut encoder,
+                ViewKind::Main,
+                &output.create_view(&Default::default()),
+                size,
+                &camera,
+                &w,
+                &s,
+            );
+            encoder.copy_texture_to_buffer(
+                output.as_image_copy(),
+                wgpu::TexelCopyBufferInfo {
+                    buffer: &pixels,
+                    layout: wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(size[0] * 4),
+                        rows_per_image: None,
+                    },
+                },
+                output.size(),
+            );
+            queue.submit([encoder.finish()]);
+            pixels
+                .slice(..)
+                .map_async(wgpu::MapMode::Read, |r| r.unwrap());
+            device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+            let mut out = format!("P6\n{} {}\n255\n", size[0], size[1]).into_bytes();
+            for p in pixels.slice(..).get_mapped_range().chunks_exact(4) {
+                out.extend_from_slice(&p[..3]);
+            }
+            std::fs::write(format!("{}.ppm", words[0]), out).unwrap();
+        }
+    });
 }

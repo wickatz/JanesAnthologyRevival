@@ -237,22 +237,6 @@ impl Rig {
             |rig| rig.flame(address),
         )
     }
-    /// A device drawn over a detailed exterior: flames, landing gear, the speed
-    /// brake and the hook. A detailed model brings its own weapon bay.
-    pub fn device(&self, address: usize) -> bool {
-        if let Some(rig) = &self.variety {
-            return rig.device(address);
-        }
-        matches!(
-            self.parts.get(&address),
-            Some(Part::Flame | Part::Brake | Part::Gear | Part::Hook)
-        )
-    }
-    /// Whether `device` knows this aircraft's parts, so a detailed exterior can
-    /// replace everything else.
-    pub fn names_devices(&self) -> bool {
-        self.variety.as_ref().is_none_or(|rig| rig.names_devices())
-    }
     pub fn cold_nozzle(&self, address: usize) -> bool {
         match self.id {
             AircraftId::F14 => matches!(address, 0x48a6 | 0x48d5 | 0x48fc | 0x491b),

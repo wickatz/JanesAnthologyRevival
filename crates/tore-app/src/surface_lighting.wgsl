@@ -34,7 +34,10 @@ fn shadow_out(relative:vec3<f32>,uv:vec2<f32>,layer:f32,cascade:u32)->ShadowOut 
  return shadow_out((position-scene.origin.xyz)-scene.local_eye.xyz,uv,layer,cascade);
 }
 @vertex fn shadow_object_vertex(@location(0) position:vec3<f32>,@location(1) uv:vec2<f32>,@location(2) layer:f32,@builtin(instance_index) cascade:u32)->ShadowOut {
- return shadow_out(position-scene.local_eye.xyz,uv,layer,cascade);
+ var out=shadow_out(position-scene.local_eye.xyz,uv,layer,cascade);
+ // Imported geometry hidden behind a detailed exterior, which casts its own.
+ if layer==-12.0 {out.position=vec4<f32>(0.0,0.0,-1.0,1.0);}
+ return out;
 }
 fn shadow_cutout(uv:vec2<f32>,layer:i32) {
  let size=vec2<i32>(tile_size());

@@ -10,10 +10,11 @@ use std::{
 };
 use tore_formats::{Pic, font::Font, shape::Shape};
 /// Feet from the camera beyond which an aircraft keeps its imported exterior:
-/// a fighter is then about ten pixels long (fitted).
-const DETAILED_RANGE: f64 = 6000.;
-/// The color index that says a vertex carries its smooth normal, not a color.
-const SMOOTH_NORMAL: f32 = -40.;
+/// a fighter is then about five pixels tall (fitted).
+const DETAILED_RANGE: f64 = 12_000.;
+/// Share of the view's height an aircraft fills when the spotting aid's outline
+/// has faded out (RIM_ZERO_FRACTION in spotting.wgsl).
+const OUTLINE_FRACTION: f64 = 0.10;
 /// One aircraft type ready to draw: the simulation's [`AircraftType`] plus the
 /// imported art, cockpit, HUD, animation rig and damage art. It dereferences
 /// to its type, so `airframe.profile`, `airframe.sensors` and
@@ -30,7 +31,7 @@ pub struct Airframe {
     damage_art: crate::damage_art::DamageArt,
     /// Optional detailed exterior, drawn in place of the imported one while the
     /// aircraft is intact (docs/spec/detailed-models.md).
-    detailed: Option<crate::detailed_model::Model>,
+    pub detailed: Option<Arc<crate::detailed_model::Model>>,
     pub palette: [[u8; 3]; 256],
     pub cockpit_pic: Pic,
     /// Instrument window frame named by the HUD, kept as cockpit palette
@@ -237,12 +238,12 @@ impl Airframe {
             }
         }
         let damage_art = crate::damage_art::DamageArt::load(id, data, &mut atlas, &poses)?;
-        // Devices such as the landing gear still come from the reviewed rig.
-        let detailed = if rig.as_ref().is_some_and(|rig| rig.names_devices()) {
-            crate::detailed_model::Model::load(id.stem(), &mut atlas, &palette)?
-        } else {
-            None
-        };
+        // Variants without a model of their own share the F-22A's.
+        let mut detailed = crate::detailed_model::Model::load(id.stem(), &palette)?;
+        if detailed.is_none() && id.source() == tore_formats::aircraft::AircraftId::F22n {
+            let f22 = tore_formats::aircraft::AircraftId::F22.stem();
+            detailed = crate::detailed_model::Model::load(f22, &palette)?;
+        }
         if let Some(model) = &detailed {
             println!(
                 "Aircraft: {}, detailed exterior, {} triangles",
@@ -560,6 +561,16 @@ impl Airframe {
             })
             .collect()
     }
+    /// Whether a face of the intact shape is an engine flame.
+    fn flame_face(&self, address: usize) -> bool {
+        if self.profile.id == tore_formats::aircraft::AircraftId::F18 {
+            crate::aircraft_animation::part(address) == crate::aircraft_animation::Part::Flame
+        } else if let Some(rig) = &self.rig {
+            rig.flame(address)
+        } else {
+            crate::rafale_animation::part(address) == crate::rafale_animation::Part::Flame
+        }
+    }
     fn visual_vertices(
         &self,
         s: &flight::State,
@@ -617,32 +628,29 @@ impl Airframe {
             .map(|i| (camera.position[i] - s.position[i]).powi(2))
             .sum();
         // The stepped compatibility look keeps the imported exterior.
-        if let (Some(model), Some(rig)) = (&self.detailed, &self.rig)
-            && scenery.smooth_weather
-            && damaged.is_none()
-            && s.damage_fraction < 1.
-            && away < DETAILED_RANGE * DETAILED_RANGE
-        {
-            faces.retain(|f| rig.device(f.address));
-            for triangle in model.posed(s) {
-                for v in triangle.corners {
-                    let [right, forward, up] = v.position.map(|c| c * model_scale);
-                    let p = orient([right, up, forward]);
-                    let n = orient([v.normal[0], v.normal[2], v.normal[1]]);
-                    result.extend_from_slice(&[
-                        p[0] + at[0],
-                        p[1] + at[1],
-                        p[2] + at[2],
-                        v.uv[0],
-                        v.uv[1],
-                        if triangle.glass { -5. } else { -10. },
-                        n[0],
-                        n[1],
-                        n[2],
-                        SMOOTH_NORMAL,
-                    ]);
+        let detailed = self.detailed.as_ref().filter(|_| {
+            scenery.smooth_weather
+                && damaged.is_none()
+                && s.damage_fraction < 1.
+                && away < DETAILED_RANGE * DETAILED_RANGE
+        });
+        // Too large on screen for the spotting aid to outline.
+        let near = f64::from(self.visual_extent() * 1.7320508 * camera.zoom)
+            > 2. * OUTLINE_FRACTION * away.sqrt();
+        if let Some(model) = detailed {
+            let mut root = [[0.; 4]; 3];
+            for (column, axis) in [[1., 0., 0.], [0., 0., 1.], [0., 1., 0.]]
+                .into_iter()
+                .enumerate()
+            {
+                let axis = orient(axis);
+                for row in 0..3 {
+                    root[row][column] = axis[row] * model_scale;
+                    root[row][3] = at[row];
                 }
             }
+            model.place(s, &root, &mut result);
+            faces.retain(|f| !near || self.flame_face(f.address));
         }
         // Positive when the stored normal faces the camera.
         let facing = |f: &tore_formats::shape::Face| {
@@ -705,16 +713,7 @@ impl Airframe {
                 } else {
                     0.
                 };
-                let flame = damaged.is_none()
-                    && if hornet_rig {
-                        crate::aircraft_animation::part(f.address)
-                            == crate::aircraft_animation::Part::Flame
-                    } else if let Some(rig) = &self.rig {
-                        rig.flame(f.address)
-                    } else {
-                        crate::rafale_animation::part(f.address)
-                            == crate::rafale_animation::Part::Flame
-                    };
+                let flame = damaged.is_none() && self.flame_face(f.address);
                 let engine_face = damaged.is_none()
                     && self.engine_material.is_some()
                     && crate::engine_material::nozzle(self.profile.id, f.address);
@@ -769,7 +768,9 @@ impl Airframe {
                             self.palette[f.colors[j] as usize]
                         };
                         let textured = !f.uv.is_empty() && !cold_nozzle;
-                        let layer = if flame && scenery.smooth_weather {
+                        let layer = if detailed.is_some() && !flame {
+                            crate::detailed_model::OUTLINE_LAYER
+                        } else if flame && scenery.smooth_weather {
                             if textured { -7. } else { -6. }
                         } else if engine_face {
                             -3. - crate::engine_material::heat(s)
