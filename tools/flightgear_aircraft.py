@@ -67,6 +67,13 @@ def missile(name, front, right, up, length=3.6, radius=0.09, sides=12):
     return name, (0.72, 0.73, 0.74), points, faces
 
 
+def disc(name, color, aft, right, up, radius, sides=24):
+    """A round plate across the engine axis."""
+    turn = [2 * math.pi * i / sides for i in range(sides)]
+    points = [(aft, right + radius * math.cos(a), up + radius * math.sin(a)) for a in turn]
+    return name, color, points, [tuple(range(sides))]
+
+
 def a10_greys(image):
     """The lighter of the two greys is cream in the source."""
     p = np.asarray(image).astype(float)
@@ -119,6 +126,8 @@ AIRCRAFT = {
         ],
         "adjust": {0: a10_greys, 1: a10_greys},
         "extra": [("Models/pilot.ac", ["Pilot", "seat"], (0, 0, 0))],
+        # Between the fans and the glowing turbines behind them.
+        "added": [disc(f"core{y}", (0.02, 0.02, 0.02), 9.828, y, 1.215, 0.36) for y in (-1.47, 1.47)],
         "heat": {
             "?ETurbineInside": (13.0, 11.0, 1.0, 1.47, 1.13),
             "?TurbineCap": (13.0, 11.0, 1.0, 1.47, 1.2),
