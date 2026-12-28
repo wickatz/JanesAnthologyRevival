@@ -100,6 +100,7 @@ struct WorldPipelines {
     opaque: wgpu::RenderPipeline,
     glass_depth: wgpu::RenderPipeline,
     glass: wgpu::RenderPipeline,
+    smear: wgpu::RenderPipeline,
 }
 pub struct Renderer {
     shader: wgpu::ShaderModule,
@@ -205,6 +206,15 @@ fn world_pipelines(
             ColorWrites::ALL,
             false,
             CompareFunction::Equal,
+        ),
+        // Turning blades, which hide nothing behind them.
+        smear: make(
+            "Detailed model blade smears",
+            "model_smear_fragment",
+            Some(wgpu::BlendState::ALPHA_BLENDING),
+            ColorWrites::ALL,
+            false,
+            CompareFunction::Greater,
         ),
     }
 }
@@ -435,7 +445,11 @@ impl Renderer {
         bind: &wgpu::BindGroup,
         batch: &Batch,
     ) {
-        for pipeline in [&self.world.glass_depth, &self.world.glass] {
+        for pipeline in [
+            &self.world.glass_depth,
+            &self.world.glass,
+            &self.world.smear,
+        ] {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, bind, &[]);
             pass.set_bind_group(2, &batch.model.skins, &[]);

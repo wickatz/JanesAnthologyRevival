@@ -272,6 +272,8 @@ pub(crate) fn model_preview(model: &str, views: &str) {
                     "rudder" => state.rudder = value,
                     "hook" => state.hook = value,
                     "bay" => state.bay = value,
+                    "engine" => state.engine = value > 0.,
+                    "ticks" => state.ticks = value as u64,
                     "exhaust" => (state.exhaust, state.throttle) = (value, value),
                     _ => panic!("{name}"),
                 }

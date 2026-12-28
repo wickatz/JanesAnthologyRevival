@@ -38,10 +38,45 @@ enum Channel {
     Bay,
     Hook,
     Exhaust,
+    /// Whether propellers turn, or a rotorcraft's rotor speed.
+    Power,
+    /// Blade angles in turns, 0 to 1.
+    Propeller,
+    Rotor,
+    TailRotor,
+    /// The main rotor disk's lean in radians: forward, then right.
+    RotorTilt(usize),
+    /// Vectored nozzles, degrees down from straight aft.
+    Nozzle,
+    /// A gunship mount's heading and elevation in radians.
+    GunHeading(usize),
+    GunElevation(usize),
+}
+/// The drawn speed of propellers, turns a second (fitted): slow enough for the
+/// smear of their blades to be seen turning at any frame rate.
+const PROPELLER_TURNS: f64 = 2.;
+/// Where a gunship's guns point without a mount pose: left and a little down.
+const GUN_REST: [f64; 2] = [-0.5, -0.2];
+fn gun(name: &str) -> Option<usize> {
+    let slot = name.parse().ok()?;
+    (slot < 3).then_some(slot)
 }
 impl Channel {
     fn parse(name: &str) -> Option<Self> {
+        if let Some(slot) = name.strip_prefix("gun-heading-") {
+            return gun(slot).map(Self::GunHeading);
+        }
+        if let Some(slot) = name.strip_prefix("gun-elevation-") {
+            return gun(slot).map(Self::GunElevation);
+        }
         Some(match name {
+            "power" => Self::Power,
+            "propeller" => Self::Propeller,
+            "rotor" => Self::Rotor,
+            "tail-rotor" => Self::TailRotor,
+            "rotor-forward" => Self::RotorTilt(0),
+            "rotor-right" => Self::RotorTilt(1),
+            "nozzle" => Self::Nozzle,
             "flaps" => Self::Flaps,
             "aileron" => Self::Aileron,
             "elevator" => Self::Elevator,
@@ -55,7 +90,32 @@ impl Channel {
         })
     }
     fn value(self, s: &State) -> f32 {
+        use crate::variety_rotors::{RotorSpin, SINGLE_ROTOR_TILT_LIMIT};
+        use std::f64::consts::{FRAC_PI_2, PI, TAU};
+        let turning = s.engine && s.fuel > 0.;
+        let aim = |slot: usize| {
+            if s.gun_aim[slot] == [0.; 2] {
+                GUN_REST
+            } else {
+                s.gun_aim[slot]
+            }
+        };
         (match self {
+            Self::Power if s.is_rotorcraft() => s.lift_controls.drive.rotor_speed,
+            Self::Power => f64::from(turning),
+            Self::Propeller if turning => {
+                (s.ticks as f64 * crate::flight::DT * PROPELLER_TURNS).rem_euclid(1.)
+            }
+            Self::Propeller => 0.,
+            Self::Rotor => RotorSpin::of(s).map_or(0., |spin| spin.main_angle(s) / TAU),
+            Self::TailRotor => RotorSpin::of(s).map_or(0., |spin| spin.tail_angle(s) / TAU),
+            Self::RotorTilt(axis) => {
+                let limit = SINGLE_ROTOR_TILT_LIMIT[axis];
+                s.lift_controls.rotors[0].tilt[axis].clamp(-limit, limit)
+            }
+            Self::Nozzle => s.nozzle_degrees(),
+            Self::GunHeading(slot) => aim(slot)[0] * PI,
+            Self::GunElevation(slot) => aim(slot)[1] * FRAC_PI_2,
             Self::Flaps => s.flaps,
             Self::Aileron => s.aileron,
             Self::Elevator => s.elevator,
@@ -528,6 +588,26 @@ mod tests {
         out.clear();
         model.place(&s, &root, &mut out);
         assert_eq!(placements(&out).count(), 1);
+    }
+    #[test]
+    fn propellers_turn_with_the_engine_and_guns_follow_their_mounts() {
+        let mut s = state();
+        (s.engine, s.fuel) = (true, 100.);
+        // An eighth of a second at two turns a second, and every half second alike.
+        for ticks in [15, 75] {
+            s.ticks = ticks;
+            assert!((Channel::Propeller.value(&s) - 0.25).abs() < 1e-6);
+        }
+        assert_eq!(Channel::Power.value(&s), 1.);
+        s.fuel = 0.;
+        assert_eq!(Channel::Power.value(&s), 0.);
+        assert_eq!(Channel::Propeller.value(&s), 0.);
+        let heading = Channel::parse("gun-heading-2").unwrap();
+        assert_eq!(heading.value(&s), -std::f32::consts::FRAC_PI_2);
+        s.gun_aim[2] = [-0.25, 0.];
+        assert_eq!(heading.value(&s), -std::f32::consts::FRAC_PI_4);
+        assert_eq!(Channel::parse("gun-heading-3"), None);
+        assert_eq!(Channel::parse("gun-elevation-"), None);
     }
     #[test]
     fn tables_hold_their_ends() {

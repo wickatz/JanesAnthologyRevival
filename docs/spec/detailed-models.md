@@ -47,12 +47,20 @@ forward, up. The first line is `torehd 2`, the last `end`.
   - `show CONTROL LOW HIGH`: drawn only in this range.
 
 Controls are `flaps`, `aileron`, `elevator`, `rudder`, `brake`, `gear`, `bay`,
-`hook` and `exhaust`. Tables are interpolated and hold their ends.
+`hook` and `exhaust`. Tables are interpolated and hold their ends. Also:
+
+- `power`: 1 while the engines run, or a rotorcraft's rotor speed as a share.
+- `propeller`, `rotor`, `tail-rotor`: blade angle in turns, 0 to 1. Propellers
+  are drawn at two turns a second (fitted), rotors at their simulated angle.
+- `rotor-forward`, `rotor-right`: the main rotor disk's lean, radians.
+- `nozzle`: vectored nozzles, degrees down from straight aft.
+- `gun-heading-N`, `gun-elevation-N`: AC-130 mounts 0 to 2, radians.
 
 A vertex is 40 little-endian bytes: position and normal (three floats each),
 texture coordinate (two), skin number (one; -1 for none, a half more for panel
 lines), then four bytes: the square root of the shade in red, green and blue, and
-the share of engine heat. Indices are 32 bit. Limits: 2^20 vertices, 2^22
+the share of engine heat, or on glass the opacity of a turning blade's smear
+(0 for real glass). Indices are 32 bit. Limits: 2^20 vertices, 2^22
 indices, 512 parts, 8 skins.
 
 ## Looking at a model

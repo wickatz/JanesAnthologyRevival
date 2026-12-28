@@ -104,9 +104,19 @@ fn model_color(in:ModelOut,normal:vec3<f32>)->vec3<f32> {
 }
 @fragment fn model_glass_fragment(in:ModelOut)->@location(0) vec4<f32> {
  let normal=model_normal(in);
+ // Smears are drawn afterwards, or they would hide the canopy behind them.
+ if in.shade.a>0.004 {discard;}
  let view=normalize(-in.direction);
  let edge=pow(1.0-clamp(dot(normal,view),0.0,1.0),3.0);
  return vec4<f32>(model_color(in,normal),mix(0.38,0.85,edge));
+}
+// Glass with a heat share is the smear of a turning blade, that opaque.
+@fragment fn model_smear_fragment(in:ModelOut)->@location(0) vec4<f32> {
+ var smear=in;
+ smear.heat=0.0;
+ let color=model_color(smear,model_normal(in));
+ if in.shade.a<=0.004 {discard;}
+ return vec4<f32>(color,in.shade.a);
 }
 @vertex fn model_shadow_vertex0(in:ModelIn)->@builtin(position) vec4<f32> {return vec4<f32>(shadow_project(model_place(in)-scene.local_eye.xyz,0),1.0);}
 @vertex fn model_shadow_vertex1(in:ModelIn)->@builtin(position) vec4<f32> {return vec4<f32>(shadow_project(model_place(in)-scene.local_eye.xyz,1),1.0);}

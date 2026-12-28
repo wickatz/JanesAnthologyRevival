@@ -24,7 +24,7 @@
 import math
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 
 def well(name, color, front, back, inner, outer, top):
@@ -74,6 +74,251 @@ def disc(name, color, aft, right, up, radius, sides=24):
     return name, color, points, [tuple(range(sides))]
 
 
+def lathe(name, color, start, direction, rows, sides=16):
+    """A round body along `direction` from `start`; rows of (distance, radius)."""
+    d = np.array(direction, float) / np.linalg.norm(direction)
+    u = np.cross(d, [0.0, 0.0, 1.0] if abs(d[2]) < 0.9 else [1.0, 0.0, 0.0])
+    u /= np.linalg.norm(u)
+    v = np.cross(d, u)
+    turn = [2 * math.pi * i / sides for i in range(sides)]
+    points = [
+        tuple(np.array(start) + d * along + radius * (u * math.cos(a) + v * math.sin(a)))
+        for along, radius in rows
+        for a in turn
+    ]
+    faces = [
+        (r * sides + i, r * sides + (i + 1) % sides, (r + 1) * sides + (i + 1) % sides, (r + 1) * sides + i)
+        for r in range(len(rows) - 1)
+        for i in range(sides)
+    ]
+    return name, color, points, [f[::-1] for f in faces]
+
+
+def ring(name, center, axis, inner, outer, sides=64):
+    """A flat ring for the smear of turning blades."""
+    d = np.array(axis, float) / np.linalg.norm(axis)
+    u = np.cross(d, [0.0, 0.0, 1.0] if abs(d[2]) < 0.9 else [1.0, 0.0, 0.0])
+    u /= np.linalg.norm(u)
+    v = np.cross(d, u)
+    points, steps = [], 5
+    for k in range(steps):
+        r = inner + (outer - inner) * k / (steps - 1)
+        for i in range(sides):
+            a = 2 * math.pi * i / sides
+            points.append(tuple(np.array(center) + r * (u * math.cos(a) + v * math.sin(a))))
+    faces = [
+        (k * sides + i, k * sides + (i + 1) % sides, (k + 1) * sides + (i + 1) % sides, (k + 1) * sides + i)
+        for k in range(steps - 1)
+        for i in range(sides)
+    ]
+    return name, (0.1, 0.1, 0.1), points, faces
+
+
+def smeared(centers, axis, blades, thin, thick):
+    """Opacity of a ring's corners: a faint disc, darker close behind each of
+    the blades, which turn forward about `axis` by the right hand."""
+    d = np.array(axis, float) / np.linalg.norm(axis)
+    u = np.cross(d, [0.0, 0.0, 1.0] if abs(d[2]) < 0.9 else [1.0, 0.0, 0.0])
+    u /= np.linalg.norm(u)
+    v = np.cross(d, u)
+
+    def opacity(p):
+        middle = p.reshape(-1, 3).mean(0)
+        center = min(centers, key=lambda c: np.linalg.norm(np.array(c) - middle))
+        out = p - np.array(center)
+        turn = np.arctan2(out @ v, out @ u)
+        # A triangle across the full turn must not see its ends as far apart.
+        turn = turn[:, :1] + (turn - turn[:, :1] + math.pi) % (2 * math.pi) - math.pi
+        share = 2 * math.pi / blades
+        behind = np.minimum(-turn % share, 0.999 * share) / share
+        return thin + (thick - thin) * np.where(behind < 0.02, 1, np.exp(-3.5 * behind))
+
+    return opacity
+
+
+def gun_moves(names, slot, pivot):
+    """Turns a barrel drawn pointing straight left with the game's gun mount."""
+    half = math.pi / 2
+    return [
+        (names, "turn", f"gun-heading-{slot}", pivot, (0, 0, 1), [(-math.pi, half), (math.pi, -3 * half)]),
+        (names, "turn", f"gun-elevation-{slot}", pivot, (1, 0, 0), [(-half, half), (half, -half)]),
+    ]
+
+
+def spun(names, channel, pivot, axis):
+    return names, "turn", channel, pivot, axis, [(0.0, 0.0), (1.0, 2 * math.pi)]
+
+
+def star(draw, x, y, r, tone):
+    """The low-visibility American marking, one color."""
+    tip = lambda i, size: (
+        x + size * math.sin(math.pi * i / 5), y - size * math.cos(math.pi * i / 5)
+    )
+    for side in (-1, 1):
+        a, b = sorted((x + side * r * 0.98, x + side * r * 2.0))
+        draw.rectangle((a, y - r * 0.33, b, y + r * 0.17), outline=tone, width=max(2, int(r * 0.13)))
+    draw.ellipse((x - r, y - r, x + r, y + r), fill=tone)
+    return [tip(i, r * (0.97 if i % 2 == 0 else 0.37)) for i in range(10)]
+
+
+def erased(image, boxes):
+    """`image` with the boxes filled in from their edges."""
+    p = np.asarray(image.convert("RGB")).astype(float).copy()
+    noise = np.random.default_rng(3)
+    for x0, y0, x1, y1 in boxes:
+        w, h = x1 - x0, y1 - y0
+        s = np.linspace(0, 1, w)[None, :, None]
+        t = np.linspace(0, 1, h)[:, None, None]
+        edge = lambda a, axis: np.median(a, axis=axis, keepdims=True)
+        left, right = edge(p[y0:y1, x0 - 4 : x0], 1), edge(p[y0:y1, x1 : x1 + 4], 1)
+        top, bottom = edge(p[y0 - 4 : y0, x0:x1], 0), edge(p[y1 : y1 + 4, x0:x1], 0)
+        fill = (left * (1 - s) + right * s + top * (1 - t) + bottom * t) / 2
+        p[y0:y1, x0:x1] = fill + noise.normal(0, 1.2, (h, w, 1))
+    return Image.fromarray(p.clip(0, 255).astype(np.uint8))
+
+
+C130_MARKS = [
+    (698, 38, 740, 82), (281, 205, 324, 248), (140, 382, 183, 426), (625, 380, 669, 424),
+    (578, 54, 640, 73), (386, 226, 447, 244), (564, 393, 624, 411), (182, 524, 242, 542),
+    (498, 622, 528, 644), (634, 622, 664, 644), (298, 68, 337, 158), (678, 236, 717, 326),
+    (654, 450, 862, 494),
+]
+
+
+def c130_paint(image):
+    """The French transport's markings removed."""
+    k = image.size[0] // 1024
+    image = erased(image, [tuple(v * k for v in box) for box in C130_MARKS])
+    p = np.asarray(image).astype(float)
+    # The rescue marks' red, but not the navigation light's.
+    red = np.clip((p[..., 0] - p[..., 1]) / 40, 0, 1)
+    red[int(620 * k) :] = 0
+    dark = p[..., 1:].mean(-1, keepdims=True) * np.array([0.9, 1.0, 0.98])
+    return Image.fromarray((p + (dark - p) * red[..., None]).clip(0, 255).astype(np.uint8))
+
+
+def dark_blades(image):
+    """Black propeller blades that keep their yellow tips."""
+    p = np.asarray(image).astype(float)
+    grey = (np.ptp(p, axis=-1) < 40)[..., None]
+    return Image.fromarray(np.where(grey, p * 0.35, p).astype(np.uint8))
+
+
+def b747_wing(image):
+    """Without the Dutch registration under the wing."""
+    k = image.size[0] // 1024
+    return erased(image, [tuple(v * k for v in (325, 170, 505, 275))])
+
+
+def ramp(low, high, x):
+    t = np.clip((x - low) / (high - low), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def av8_shape(names, points):
+    """The GR3's shape turned into the AV-8B's: a raised cockpit, a longer tail,
+    a wider wing, and outriggers in the middle of the wing instead of its tips."""
+    p = points.copy()
+    x, y, z = points.T
+    name = names[-1]
+    outrigger = name[1:] in ("GearHouse", "Strut", "Tire", "DStrut", "UStrut")
+    if outrigger:
+        p[:, 1] -= np.sign(y) * 0.62
+        p[:, 2] += 0.17
+        p[:, 0] -= 0.10
+        return p
+    wing = (x < -8.2) & (x > -13.0)
+    if name != "Elevators":
+        out = np.maximum(np.abs(y) - 1.25, 0)
+        p[:, 1] += np.where(wing, np.sign(y) * out * 0.27, 0)
+    if name.startswith("Pylon") and np.abs(y).mean() > 2.4:
+        p[:, 1] += np.sign(y) * 0.30
+        p[:, 2] -= 0.10
+    # Cockpit and spine up by eleven inches.
+    p[:, 2] += 0.28 * ramp(-17.3, -16.0, x) * (1 - ramp(-14.3, -11.8, x)) * ramp(-6.25, -5.75, z)
+    # The laser nose becomes a short, slightly drooped one.
+    ahead = np.maximum(-16.87 - x, 0)
+    p[:, 0] += 0.32 * ahead
+    p[:, 0] += 0.45 * ramp(-8.9, -7.4, x)
+    return p
+
+
+def av8_root(side):
+    """The leading edge extension between intake and wing."""
+    points = [
+        (-13.4, 1.10, -5.56), (-12.7, 1.36, -5.55), (-12.1, 1.62, -5.555), (-11.7, 1.66, -5.53), (-11.7, 1.0, -5.50),
+    ]
+    top = [(x, side * y, z + 0.02) for x, y, z in points]
+    low = [(x, side * y, z - 0.03) for x, y, z in points]
+    n = len(points)
+    faces = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))]
+    faces += [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)]
+    if side > 0:
+        faces = [f[::-1] for f in faces]
+    return f"root{side}", (0.31, 0.33, 0.35), top + low, faces
+
+
+GR3_MARKS = [
+    (228, 60, 314, 90), (892, 246, 980, 278), (975, 98, 1008, 132), (196, 286, 230, 320),
+    (1038, 100, 1106, 160), (100, 290, 164, 346), (118, 384, 136, 404), (96, 438, 116, 458),
+    (150, 572, 272, 688), (460, 572, 584, 688), (64, 624, 148, 710), (578, 624, 662, 710),
+    (84, 1012, 166, 1094), (562, 1012, 646, 1094), (743, 662, 808, 730), (1102, 662, 1168, 730),
+    (310, 843, 420, 1084), (774, 488, 846, 574), (900, 488, 972, 574),
+]
+
+
+def av8_paint(image):
+    """The RAF's green and grey pattern in the Marines' two greys."""
+    k = image.size[0] / 1200
+    p = np.asarray(image).astype(float)
+    level = p.mean(-1)
+    green = (p[..., 1] - p[..., 2] > 25) & (p[..., 1] > p[..., 0])
+    # The primer yellow on the fin and the rescue arrows too.
+    green |= (p[..., 0] - p[..., 2] > 60) & (p[..., 1] - p[..., 2] > 60)
+    paint = green | ((np.ptp(p, axis=-1) < 22) & (level > 105) & (level < 190))
+    # Lighting and panel lines stay; only the paint under them changes.
+    dark, light = np.array([98, 104, 110.0]), np.array([128, 134, 139.0])
+    shade = np.where(green, level / 65, level / 139)[..., None].clip(0.5, 1.1)
+    out = np.where(paint[..., None], np.where(green[..., None], dark, light) * shade, p)
+    for box in GR3_MARKS:
+        x0, y0, x1, y1 = (int(v * k) for v in box)
+        part = green[y0:y1, x0:x1]
+        plain = np.where(part[..., None], dark, light)
+        marks = ~paint[y0:y1, x0:x1] | (np.abs(shade[y0:y1, x0:x1, 0] - 1) > 0.12)
+        marks = np.asarray(Image.fromarray(marks).convert("L").filter(ImageFilter.MaxFilter(9))) > 0
+        # Under a marking, whichever of the two greys is common beside it.
+        most = dark if part[~marks].mean() > 0.5 else light
+        out[y0:y1, x0:x1] = np.where(marks[..., None], most, out[y0:y1, x0:x1])
+    # The sensor window in the nose.
+    y0, y1, x0 = int(15 * k), int(98 * k), int(1084 * k)
+    window = out[y0:y1, x0 : int(1116 * k)]
+    window[window.min(-1) > 200] = (48, 50, 54)
+    image = Image.fromarray(out.clip(0, 255).astype(np.uint8))
+    draw = ImageDraw.Draw(image)
+    for x, y, tone in ((775, 696, 62), (1135, 696, 62), (125, 1053, 62), (620, 667, 72)):
+        points = star(draw, x * k, y * k, 13 * k, (tone, tone + 4, tone + 8))
+        draw.polygon(points, fill=(128, 134, 139))
+    font = ImageFont.load_default(20 * k)
+    for x, y in ((271, 76), (936, 262)):
+        draw.text((x * k, y * k), "MARINES", font=font, fill=(58, 62, 66), anchor="mm")
+    return image
+
+
+def ac130_paint(image):
+    image = c130_paint(image)
+    k = image.size[0] // 1024
+    p = np.asarray(image).astype(float)
+    # Gunship grey over the airframe's own blue-grey.
+    paint = (p[..., 1] > p[..., 0] + 3) & (np.ptp(p, axis=-1) < 30)
+    p = np.where(paint[..., None], p * [0.80, 0.755, 0.80], p)
+    image = Image.fromarray(p.clip(0, 255).astype(np.uint8))
+    draw = ImageDraw.Draw(image)
+    for x, y in ((719, 60), (302, 227), (161, 404)):
+        points = star(draw, x * k, y * k, 13 * k, (52, 56, 60))
+        draw.polygon(points, fill=(96, 101, 106))
+    return image
+
+
 def a10_greys(image):
     """The lighter of the two greys is cream in the source."""
     p = np.asarray(image).astype(float)
@@ -98,7 +343,218 @@ def f22_edges(image):
 
 DARK = (0.10, 0.10, 0.11)
 PILOT = "Lee Elliott, Alexis Bory, David Bastien, pilot from the A-10 for FlightGear, GPL (version 2 text supplied)"
+C130_PROPS = [(-5.348, y, -1.429) for y in (-9.821, -4.926, 4.926, 9.821)]
+C130_CREDIT = "Emmanuel Baranger and others, C-130 for FlightGear, GPL (version 2 text supplied)"
+# What the AC-130U and the C-130 share.
+C130 = {
+    "mesh": "Models/c130.ac",
+    "animations": "Models/c130.xml",
+    "skins": ["texture.png", "propeller.png"],
+    "skin_files": ["Models/texture.png", "Models/Propellers/propeller.png"],
+    "drop": ["HDRvitres", "cables"],
+    "copies": [
+        ("Models/Propellers/propeller.ac", f"prop{i}", ["pal?", "bol"], at)
+        for i, at in enumerate(C130_PROPS)
+    ],
+    "moves": [
+        spun([f"prop{i}/*", f"blur{i}", f"tips{i}"], "propeller", at, (-1, 0, 0))
+        for i, at in enumerate(C130_PROPS)
+    ],
+    "shows": [(["prop?/pal?"], "power", 0, 0.5), (["blur?", "tips?"], "power", 0.5, 2)],
+    "smears": [
+        (["blur?"], ((0.10, 0.10, 0.11), smeared(C130_PROPS, (-1, 0, 0), 4, 0.10, 0.50))),
+        (["tips?"], ((0.55, 0.45, 0.12), smeared(C130_PROPS, (-1, 0, 0), 4, 0.10, 0.50))),
+    ],
+    "added": [
+        r
+        for i, at in enumerate(C130_PROPS)
+        for r in (ring(f"blur{i}", at, (-1, 0, 0), 0.40, 1.94), ring(f"tips{i}", at, (-1, 0, 0), 1.94, 2.06))
+    ],
+    "glass_color": (0.10, 0.11, 0.12),
+}
+# The game's gun pivots in this model's metres, and the barrels' lengths.
+AC130_GUNS = [(-8.39, -1.93, -4.33), (-1.08, -2.24, -4.13), (2.58, -1.83, -4.23)]
+STEEL = (0.13, 0.13, 0.14)
+
+
+def ac130_guns():
+    """The 25 mm, 40 mm and 105 mm guns and the sensor ball, left side."""
+    out = []
+    left = (0, -1, 0)
+    shapes = [
+        [(-0.5, 0.004), (-0.5, 0.14), (0.35, 0.14), (0.40, 0.085), (1.42, 0.085), (1.42, 0.10), (1.49, 0.10), (1.49, 0.004)],
+        [(-0.5, 0.004), (-0.5, 0.12), (0.45, 0.12), (0.50, 0.065), (1.30, 0.045), (1.34, 0.075), (1.55, 0.095), (1.55, 0.004)],
+        [(-0.5, 0.004), (-0.5, 0.19), (0.75, 0.19), (0.80, 0.105), (2.61, 0.080), (2.61, 0.004)],
+    ]
+    for slot, (pivot, rows) in enumerate(zip(AC130_GUNS, shapes)):
+        out.append(lathe(f"gun{slot}", STEEL, pivot, left, rows))
+        x, y, z = pivot
+        # The mount fills the opening in the fuselage side.
+        out.append(lathe(f"port{slot}", (0.04, 0.04, 0.045), (x, y + 0.5, z), left, [(0, 0.42), (0.52, 0.42), (0.60, 0.36), (0.60, 0.004)], 20))
+    ball = [(0.32 - 0.32 * math.cos(a), max(0.004, 0.32 * math.sin(a))) for a in np.linspace(0, math.pi, 13)]
+    out.append(lathe("sensor", (0.09, 0.09, 0.10), (-4.73, -1.60, -4.42), (0, 0, -1), ball, 24))
+    return out
+
+
+def ah64_parts(index, mesh):
+    """The Apache file holds a whole cockpit panel of switches and a second canopy."""
+    if index in (1216, 1217):
+        return False
+    low, high = mesh.points.min(0), mesh.points.max(0)
+    # The missiles on their rails: the game hangs its own weapons there.
+    if low[0] > 4.2 and high[0] < 5.6 and low[2] > 0.7 and high[2] < 1.24:
+        return False
+    cockpit = low[0] > 1.3 and high[0] < 4.5 and low[2] > 1.4 and high[2] < 2.75
+    return not (cockpit and (high - low).max() < 0.25)
+
+
+MAIN_ROTOR = (5.612, -0.128, 3.70)
+TAIL_ROTOR = (15.472, -0.93, 3.205)
+OLIVE = (0.27, 0.28, 0.21)
+
+
+def plain_skin():
+    """Paint is in the material colors; the format needs a skin all the same."""
+    return Image.new("RGB", (64, 64), (255, 255, 255))
+
+
 AIRCRAFT = {
+    "apa": {
+        "stem": "apa",
+        "credit": ["Alex Park, AH-64 for FlightGear, GPL"],
+        "mesh": "Models/apachemodel/apache.ac",
+        "animations": "Models/apachemodel/apache-model.xml",
+        "skins": ["plain"],
+        "skin_files": [plain_skin()],
+        "side": 64,
+        "fit": (65, -109, 60, -23),
+        "scale": 9.843,
+        "choose": ah64_parts,
+        "crease": 32.0,
+        "drop": [
+            # The game hangs its own weapons on the stub wings.
+            "Mesh69 Group7*", "Mesh70 Group8*",
+            # The Longbow radar: this is an A model.
+            "Mesh68 Group6*",
+        ],
+        "copies": [
+            ("Models/mainrotor/mainrotor.ac", "main", ["Mesh[1345679] *", "Mesh8 *", "Mesh10 *"], (0, 0, 0)),
+            ("Models/mainrotor/mainrotor.ac", "mast", ["Mesh1[1-6] *"], (0, 0, 0)),
+            (
+                "Models/tailrotor/tailrotor.ac", "tail",
+                ["Mesh1 *", "Mesh2 *", "Mesh[3-9] tailrotor*"], (0, 0, 0),
+            ),
+        ],
+        "moves": [
+            (["main/*"], "turn", "rotor-right", MAIN_ROTOR, (-1, 0, 0), [(-1.0, -1.0), (1.0, 1.0)]),
+            (["main/*"], "turn", "rotor-forward", MAIN_ROTOR, (0, 1, 0), [(-1.0, 1.0), (1.0, -1.0)]),
+            spun(["main/*"], "rotor", MAIN_ROTOR, (0, 0, 1)),
+            spun(["tail/*", "blur"], "tail-rotor", TAIL_ROTOR, (0, 1, 0)),
+        ],
+        "added": [ring("blur", TAIL_ROTOR, (0, 1, 0), 0.30, 1.52)],
+        "shows": [(["blur"], "power", 0.4, 9)],
+        "smears": [(["blur"], ((0.06, 0.06, 0.06), smeared([TAIL_ROTOR], (0, 1, 0), 2, 0.05, 0.30)))],
+        "tint": {
+            (0.14, 0.14, 0.14): OLIVE,
+            (0.0, 0.0, 0.0): (0.05, 0.05, 0.05),
+            (1.0, 1.0, 1.0): (0.10, 0.10, 0.10),
+            (0.78, 0.78, 0.78): (0.20, 0.21, 0.16),
+            (0.8, 0.8, 0.8): (0.10, 0.10, 0.10),
+        },
+        "smooth": ["main/*", "tail/*", "mast/*"],
+        "glass_color": (0.09, 0.115, 0.105),
+        "panels": 0.8,
+    },
+    "av8": {
+        "stem": "av8",
+        "credit": [
+            "Petar Jedvaj, Andy Ross, Gary Brown and others, Harrier GR3 for FlightGear, GPL version 3, reshaped here into the AV-8B",
+            PILOT,
+        ],
+        "mesh": "Models/Harrier-GR3.ac",
+        "animations": "Models/Harrier-GR3.xml",
+        "warp": av8_shape,
+        "hinge": ["?Aileron", "?Flap"],
+        "skins": ["Default.png"],
+        "skin_files": ["Models/Liveries/Default.png"],
+        "adjust": {0: av8_paint},
+        "drop": ["Antenna", "Seat"],
+        "extra": [("Models/pilot.ac", ["Pilot", "seat"], (-18.35, 0, -6.62))],
+        "added": [av8_root(1), av8_root(-1)],
+        "paint": [(["root*"], (0.31, 0.33, 0.35))],
+        "moves": [
+            (["?FNozzle"], "turn", "nozzle", (-12.74, 0, -6.047), (0, 1, 0), [(0.0, 0.0), (120.0, math.radians(120))]),
+            (["?RNozzle"], "turn", "nozzle", (-10.763, 0, -6.129), (0, 1, 0), [(0.0, 0.0), (120.0, math.radians(120))]),
+        ],
+        # The source stands nose high, on compressed springs.
+        "lift": [
+            (["FrontTire", "Front*Strut", "FLandLight"], "gear", 0.23),
+            (["MiddleTires", "MStrut", "MAxle"], "gear", -0.22),
+            (["?Strut", "?DStrut", "?UStrut", "?Tire"], "gear", -0.24),
+        ],
+        "fit": (61, -89, 49, -21),
+        "scale": 9.843,
+        "glass_color": (0.42, 0.45, 0.47),
+        "panels": 0.8,
+    },
+    "b747": {
+        "stem": "b747",
+        "credit": ["Gijs de Rooy, Markus Bulik and others, 747-400 for FlightGear, GPL (version 2 text supplied)"],
+        "mesh": "Models/747-400_fuselage.ac",
+        "animations": "Models/747-400_fuselage.xml",
+        "more": [
+            ("Models/747-400_wings.ac", "Models/747-400_wings.xml"),
+            ("Models/747-400_gear.ac", "Models/747-400_gear.xml"),
+        ],
+        "copies": [
+            ("Models/GE_CF6-80C2B1F.ac", f"engine{i}", ["*"], at)
+            for i, at in enumerate(((4.83, -21.23, -1.99), (-2.67, -13.46, -2.60), (-2.67, 13.46, -2.60), (4.83, 21.23, -1.99)))
+        ],
+        "controls": [
+            (r"fdm/jsbsim/fcs/rudder-pos-rad", "rudder"),
+            (r"fdm/jsbsim/fcs/elevator\[0\]/pos-rad", "elevator"),
+            (r"fdm/jsbsim/fcs/aileron\[\d\]/pos-rad", "aileron"),
+            (r"fdm/jsbsim/fcs/spoiler\[\d+\]/pos-deg", "brake"),
+            (r"fdm/jsbsim/fcs/flap-pos-norm", "flaps"),
+        ],
+        # Published in radians and degrees: the share is the largest deflection.
+        "travel": {"rudder": 0.40, "elevator": 0.35, "aileron": 0.35, "brake": 45},
+        "skins": [
+            "BOE.png", "747-400_misc.png", "747-400_engine.png",
+            "747-400_wingtop.png", "747-400_wingbottom.png",
+        ],
+        "skin_files": [
+            "Models/BOE.png", "Models/747-400_misc.png", "Models/747-400_engine.png",
+            "Models/747-400_wingtop.png", "Models/747-400_wingbottom.png",
+        ],
+        "adjust": {4: b747_wing},
+        "fit": (151, -197, 157, -30),
+        "scale": 4.921,
+        # Everything inside: cabin, lavatories, flight deck seats and panels.
+        "drop": ["cockpitdoor", "lav?door*", "*iper*", "enginefire*", "fueldump*"],
+        "paint": [
+            (["GearNoseWheels*", "?lg.??"], (0.09, 0.09, 0.10)),
+            (["Gear*", "?lg_*_main*", "?lg_*_strut*", "?lg_*_poly*"], (0.62, 0.63, 0.65)),
+            (["engine_chrome"], (0.70, 0.71, 0.73)),
+        ],
+        "glass_color": (0.06, 0.07, 0.08),
+        "panels": 0.25,
+    },
+    "ac130": {
+        **C130,
+        "stem": "ac130",
+        "credit": [C130_CREDIT],
+        "fit": (62, -94, 99, -20),
+        "scale": 4.921,
+        "middle": -12.3,
+        "adjust": {0: ac130_paint, 1: dark_blades},
+        "added": [*C130["added"], *ac130_guns()],
+        "moves": [
+            *C130["moves"],
+            *(m for i, at in enumerate(AC130_GUNS) for m in gun_moves([f"gun{i}"], i, at)),
+        ],
+        "panels": 0.5,
+    },
     "a4": {
         "stem": "a4",
         "credit": ["Stuart Buchanan and others, A-4F for FlightGear, GPL (version 2 text supplied)", PILOT],

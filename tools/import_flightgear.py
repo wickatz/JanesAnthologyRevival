@@ -206,9 +206,13 @@ def number(node, path, default=0.0):
 
 def read_animations(path, extra):
     """Object names, steps and gear conditions, in file order."""
-    out = []
+    out, groups = [], {}
     for a in ElementTree.fromstring(path.read_text(errors="replace")).iter("animation"):
         names = [n.text.strip() for n in a.findall("object-name") if n.text]
+        # A name for several objects, which later animations use.
+        names += [n for group in names for n in groups.get(group, [])]
+        if a.find("type") is None and a.findtext("name"):
+            groups[a.findtext("name").strip()] = names
         kind = (a.findtext("type") or "").strip()
         if kind == "select":
             conditions = [p.text for c in a.findall("condition") for p in c.iter("property")]
@@ -404,11 +408,28 @@ def match(names, patterns):
 def build(config, source):
     materials, meshes = read_ac(source / config["mesh"])
     animations = read_animations(source / config["animations"], config.get("controls", []))
+    # Files that stand in the same frame, each with its own animations.
+    for mesh_file, animation_file in config.get("more", []):
+        more, added = read_ac(source / mesh_file)
+        for mesh in added:
+            for surface in mesh.surfaces:
+                surface.material += len(materials)
+        meshes += added
+        materials += more
+        if animation_file:
+            animations += read_animations(
+                source / animation_file, config.get("controls", [])
+            )
     return assemble(config, source, materials, meshes, animations)
 
 
 def assemble(config, source, materials, meshes, animations):
     """The meshes sorted into parts that move together."""
+    # Reshapes the source into a sister aircraft, before anything is added.
+    warp = config.get("warp")
+    if warp:
+        for mesh in meshes:
+            mesh.points = warp(mesh.names, mesh.points)
     # Such as a pilot from another aircraft, moved into this one's seat.
     for name, keep, offset, *floor in config.get("extra", []):
         more, added = read_ac(source / name)
@@ -423,6 +444,17 @@ def assemble(config, source, materials, meshes, animations):
                     surface.material += len(materials)
                 meshes.append(mesh)
         materials += more
+    # Such as four engines from one: file, name of the copy, object names, offset.
+    for name, copy, keep, offset in config.get("copies", []):
+        more, added = read_ac(source / name)
+        for mesh in added:
+            if match(mesh.names, keep):
+                mesh.names = [f"{copy}/{n}" for n in mesh.names]
+                mesh.points = mesh.points + np.array(offset)
+                for surface in mesh.surfaces:
+                    surface.material += len(materials)
+                meshes.append(mesh)
+        materials += more
     for name, tone, points, faces in config.get("added", []):
         surfaces = []
         for face in faces:
@@ -432,9 +464,19 @@ def assemble(config, source, materials, meshes, animations):
             surfaces.append(s)
         meshes.append(Mesh([name], None, 40.0, np.array(points, float), surfaces))
         materials.append((tone, 0))
-    materials = [(config.get("tint", {}).get(tuple(c), c), t) for c, t in materials]
+    tint = config.get("tint", {})
+    near = lambda c: next((v for k, v in tint.items() if np.allclose(k, c, atol=0.004)), c)
+    materials = [(near(c), t) for c, t in materials]
     order = config["skins"]
     parts = {}
+    if "choose" in config:
+        meshes = [m for i, m in enumerate(meshes) if config["choose"](i, m)]
+    if "crease" in config:
+        # Files without smooth shading: every edge flatter than this is round.
+        for mesh in meshes:
+            mesh.crease = config["crease"]
+            for surface in mesh.surfaces:
+                surface.smooth = True
     for mesh in meshes:
         if match(mesh.names, config.get("drop", [])) or (
             "keep" in config and not match(mesh.names, config["keep"])
@@ -458,6 +500,9 @@ def assemble(config, source, materials, meshes, animations):
                 if share != 1:
                     table = [(x, y * share) for x, y in step.table]
                     step = Step(step.kind, step.channel, step.pivot, step.axis, table)
+                if warp:
+                    pivot = warp(mesh.names, step.pivot[None])[0]
+                    step = Step(step.kind, step.channel, pivot, step.axis, step.table)
                 steps.append(direct(step, center, side))
         for patterns, channel, pivot, axis, table in config.get("steps", []):
             if match(mesh.names, patterns):
@@ -466,16 +511,26 @@ def assemble(config, source, materials, meshes, animations):
                 axis = np.array(axis, float) * [side, 1, side]
                 table = [(x, math.radians(y)) for x, y in table]
                 steps.append(Step("turn", channel, pivot, axis, table))
+        # Moves written for one place on the aircraft, in radians and metres.
+        for patterns, kind, channel, pivot, axis, table in config.get("moves", []):
+            if match(mesh.names, patterns):
+                axis = np.array(axis, float)
+                axis = axis / np.linalg.norm(axis)
+                steps.append(Step(kind, channel, np.array(pivot, float), axis, table))
+        # Before all others: such as legs that must reach the same ground.
+        for patterns, channel, rise in config.get("lift", []):
+            if match(mesh.names, patterns):
+                up = np.array([0.0, 0.0, 1.0])
+                steps.insert(0, Step("slide", channel, np.zeros(3), up, [(0.0, 0.0), (1.0, rise)]))
         texture = Path(mesh.texture).name if mesh.texture else None
         skin = order.index(texture) if texture in order else -1
         clear = np.array([m[1] > 0.02 for m in materials])[material]
         if match(mesh.names, config.get("glass", [])):
             clear[:] = True
         color = np.array([m[0] for m in materials])[material]
-        for patterns, tint in config.get("paint", []):
-            if match(mesh.names, patterns):
-                color = np.tile(tint, (len(p), 1))
-                skin = -1
+        coat = next((c for k, c in config.get("paint", []) if match(mesh.names, k)), None)
+        if coat is not None:
+            color, skin = np.tile(coat, (len(p), 1)), -1
         color = np.where(clear[:, None], config.get("glass_color", (0.45, 0.48, 0.50)), color)
         heat = config.get("heat", {})
         hot = next((v for k, v in heat.items() if match(mesh.names, [k])), None)
@@ -499,11 +554,18 @@ def assemble(config, source, materials, meshes, animations):
             wide = np.linalg.norm(inward, axis=-1)
             warmth = warmth * np.where(back, np.clip(1.1 - (wide / 0.5) ** 2, 0.25, 1), 1)
             warmth = np.where((facing > 0) | back, warmth, 0)
-        key = (tuple(id_of(s) for s in steps), shown)
+        smear = next((r for k, r in config.get("smears", []) if match(mesh.names, k)), None)
+        if smear is not None:
+            clear[:] = True
+            color, skin = np.tile(smear[0], (len(p), 1)), -1
+            warmth = smear[1](p)
+        ranges = [("gear", 0.001, 1)] if shown else []
+        ranges += [r for k, *r in config.get("shows", []) if match(mesh.names, k)]
+        key = (tuple(id_of(s) for s in steps), tuple(map(tuple, ranges)))
         # Half a skin more marks paint that gets the game's own panel lines.
         plain = shown or skin < 0 or match(mesh.names, config.get("smooth", []))
         skin = np.where(clear | plain, skin, skin + 0.5)
-        parts.setdefault(key, (steps, shown, []))[2].append(
+        parts.setdefault(key, (steps, ranges, []))[2].append(
             (p, n, uv, skin, color, clear, warmth)
         )
     if not parts:
@@ -600,13 +662,14 @@ def write(config, parts, source, out):
             f"part p{len(header)} {at} {at + len(solid)} "
             f"{at + len(solid)} {at + len(solid) + len(glass)}"
         )
-        if shown:
-            header.append("show gear 0.001 1")
+        header += [f"show {c} {low:g} {high:g}" for c, low, high in shown]
         for s in steps:
             channel = s.channel or "gear"
             axis = turn @ s.axis
+            # A constant pose still takes a table of two.
+            table = s.table if len(s.table) > 1 else [*s.table, (s.table[0][0] + 1, s.table[0][1])]
             points = " ".join(
-                f"{x:g}:{y * (scale if s.kind == 'slide' else 1):.5g}" for x, y in s.table
+                f"{x:g}:{y * (scale if s.kind == 'slide' else 1):.5g}" for x, y in table
             )
             words = " ".join(f"{v:.6g}" for v in axis)
             if s.kind == "turn":

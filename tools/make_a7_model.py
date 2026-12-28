@@ -103,10 +103,13 @@ def ring(x, w, low, high, middle, power, count=48, start=0.0, end=2 * math.pi):
     return out
 
 
-def body(name, stations, step=0.12, count=48, **more):
+def body(name, stations, step=0.12, count=48, blunt=False, **more):
     """A loft through (x, half width, bottom, top, middle, squareness) stations."""
     first, last = stations[0][0], stations[-1][0]
     xs = np.linspace(first, last, max(2, round((last - first) / step) + 1))
+    if blunt:
+        # Closer together where the front end rounds off.
+        xs = first + (xs - first) ** 2 / (last - first)
     points = [p for x in xs for p in ring(x, *curve(stations, x)[1:], count=count)]
     # Counted so that the outside faces out.
     add(name, points, [t[::-1] for t in grid(len(xs), count)], **more)
@@ -207,10 +210,11 @@ TRUNK = [
     (12.8, 0.51, -0.53, 0.60, 0.02, 2.1), (13.6, 0.45, -0.44, 0.46, 0.01, 2.0),
 ]
 NOSE = [
-    (0.0, 0.005, 0.045, 0.055, 0.05, 2.0), (0.12, 0.115, -0.07, 0.17, 0.05, 2.0),
-    (0.45, 0.25, -0.20, 0.32, 0.05, 2.0), (1.0, 0.41, -0.33, 0.50, 0.06, 2.0),
-    (1.6, 0.53, -0.42, 0.67, 0.08, 2.1), (2.2, 0.61, -0.45, 0.80, 0.10, 2.2),
-    (2.9, 0.66, -0.45, 0.86, 0.10, 2.4), (4.2, 0.68, -0.45, 0.88, 0.10, 2.6),
+    (0.0, 0.005, 0.045, 0.055, 0.05, 2.0), (0.03, 0.095, -0.045, 0.145, 0.05, 2.0),
+    (0.12, 0.185, -0.135, 0.235, 0.05, 2.0), (0.45, 0.335, -0.27, 0.40, 0.05, 2.0),
+    (1.0, 0.465, -0.38, 0.55, 0.06, 2.0), (1.6, 0.55, -0.435, 0.69, 0.08, 2.1),
+    (2.2, 0.61, -0.45, 0.80, 0.10, 2.2), (2.9, 0.66, -0.45, 0.86, 0.10, 2.4),
+    (4.2, 0.68, -0.45, 0.88, 0.10, 2.6),
 ]
 SPINE = [
     (4.02, 0.45, 0.30, 1.47, 0.62, 2.1), (4.5, 0.44, 0.30, 1.41, 0.62, 2.1),
@@ -232,7 +236,7 @@ def wing_at(across, notch=0.0):
 
 def airframe():
     body("trunk", TRUNK)
-    body("nose", NOSE, step=0.07)
+    body("nose", NOSE, step=0.07, blunt=True)
     body("spine", SPINE)
     # The intake: a rounded lip and a duct that turns dark.
     lip = [(1.05, 1.0), (0.985, 0.985), (0.965, 0.955), (0.985, 0.925), (1.1, 0.905), (2.6, 0.80)]
