@@ -260,6 +260,7 @@ pub(crate) fn model_preview(model: &str, views: &str) {
             (state.gear, state.flaps, state.brake) = (0., 0., 0.);
             state.engine = true;
             state.throttle = 0.;
+            state.speed = 0.;
             for word in &words[4..] {
                 let (name, value) = word.split_once('=').unwrap();
                 let value: f64 = value.parse().unwrap();
@@ -275,6 +276,7 @@ pub(crate) fn model_preview(model: &str, views: &str) {
                     "engine" => state.engine = value > 0.,
                     "ticks" => state.ticks = value as u64,
                     "exhaust" => (state.exhaust, state.throttle) = (value, value),
+                    "sweep" => state.speed = (400. + 300. * value) * 1.68781,
                     _ => panic!("{name}"),
                 }
             }

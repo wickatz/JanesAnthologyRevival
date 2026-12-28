@@ -58,6 +58,7 @@ Controls are `flaps`, `aileron`, `elevator`, `rudder`, `brake`, `gear`, `bay`,
 - `power`: 1 while the engines run, or a rotorcraft's rotor speed as a share.
 - `propeller`, `rotor`, `tail-rotor`: blade angle in turns, 0 to 1. Propellers
   are drawn at two turns a second (fitted), rotors at their simulated angle.
+- `sweep`: swing wings, 0 spread to 1 fully back, by the imported wings' rule.
 - `radar`: a radar dish's angle in turns, six turns a minute.
 - `rotor-forward`, `rotor-right`: the main rotor disk's lean, radians.
 - `nozzle`: vectored nozzles, degrees down from straight aft.

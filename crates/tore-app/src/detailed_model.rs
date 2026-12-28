@@ -46,6 +46,8 @@ enum Channel {
     TailRotor,
     /// A radar dish's angle in turns, 0 to 1.
     Radar,
+    /// Swing wings, 0 spread to 1 fully back.
+    Sweep,
     /// The main rotor disk's lean in radians: forward, then right.
     RotorTilt(usize),
     /// Vectored nozzles, degrees down from straight aft.
@@ -79,6 +81,7 @@ impl Channel {
             "rotor" => Self::Rotor,
             "tail-rotor" => Self::TailRotor,
             "radar" => Self::Radar,
+            "sweep" => Self::Sweep,
             "rotor-forward" => Self::RotorTilt(0),
             "rotor-right" => Self::RotorTilt(1),
             "nozzle" => Self::Nozzle,
@@ -112,6 +115,7 @@ impl Channel {
                 (s.ticks as f64 * crate::flight::DT * PROPELLER_TURNS).rem_euclid(1.)
             }
             Self::Propeller => 0.,
+            Self::Sweep => crate::additional_animation::sweep(s) / 48f64.to_radians(),
             Self::Radar => (s.ticks as f64 * crate::flight::DT * RADAR_TURNS).rem_euclid(1.),
             Self::Rotor => RotorSpin::of(s).map_or(0., |spin| spin.main_angle(s) / TAU),
             Self::TailRotor => RotorSpin::of(s).map_or(0., |spin| spin.tail_angle(s) / TAU),

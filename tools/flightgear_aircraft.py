@@ -357,12 +357,14 @@ def green_c130_paint(image):
 
 
 def ch47_paint(image):
-    """The Army's name on both sides."""
+    """A lighter olive, and the Army's name on both sides."""
+    p = np.asarray(image).astype(float)
+    image = Image.fromarray((p * 1.45 + 4).clip(0, 255).astype(np.uint8))
     k = image.size[0] / 1024
     draw = ImageDraw.Draw(image)
     font = ImageFont.load_default(25 * k)
     for x, y in ((480, 172), (540, 503)):
-        draw.text((x * k, y * k), "UNITED STATES ARMY", font=font, fill=(22, 24, 20), anchor="mm")
+        draw.text((x * k, y * k), "UNITED STATES ARMY", font=font, fill=(14, 15, 13), anchor="mm")
     return image
 
 
@@ -381,11 +383,19 @@ def sentry_paint(image):
     return Image.fromarray((p + (np.array(SENTRY_GREY) - p) * pale).astype(np.uint8))
 
 
+def sentry_roof(image):
+    """The refuelling guide marks in dark grey: bright red reads as stray lines."""
+    p = np.asarray(image).astype(float)
+    red = np.clip((p[..., 0] - p[..., 1]) / 200, 0, 1)[..., None]
+    return Image.fromarray((p + (np.array((120, 122, 123)) - p) * red).clip(0, 255).astype(np.uint8))
+
+
 def sentry_dish(image):
-    """Without the unfinished lines beside the white band."""
+    """The white band with straight edges, without the unfinished lines beside it."""
     p = np.asarray(image).copy()
     side = p.shape[1]
-    p[:, int(0.615 * side) :] = (12, 12, 13)
+    p[:, : int(0.389 * side)] = (12, 12, 13)
+    p[:, int(0.600 * side) :] = (12, 12, 13)
     return Image.fromarray(p)
 
 
@@ -498,7 +508,232 @@ def plain_skin():
     return Image.new("RGB", (64, 64), (255, 255, 255))
 
 
+def one_pilot(aft, up):
+    """The A-10's pilot and seat, in another aircraft's cockpit."""
+    return ("Models/a10pilot.ac", ["Pilot", "seat"], (aft, 0, up))
+
+
+def lettered(image, boxes, text, fill):
+    """New letters over a livery's old ones: each box is left, top, right, bottom of 2048."""
+    k = image.size[0] / 2048
+    for left, top, right, bottom in boxes:
+        box = [int(v * k) for v in (left, top, right, bottom)]
+        beside = image.crop((box[0] - (box[2] - box[0]) // 3, box[1], box[0], box[3]))
+        ground = tuple(int(v) for v in np.median(np.asarray(beside).reshape(-1, 3), axis=0))
+        draw = ImageDraw.Draw(image)
+        draw.rectangle(box, fill=ground)
+        font = ImageFont.load_default((box[3] - box[1]) * 0.95)
+        draw.text(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), text, font=font, fill=fill, anchor="mm")
+    return image
+
+
+def weasel_paint(image):
+    """The Wild Weasels' tail code, and wings in one grey out to the tips."""
+    p = np.asarray(image).astype(float)
+    k = len(p) / 2048
+    wings = p[int(760 * k) : int(1370 * k)]
+    pale = np.clip((wings.mean(-1) - 118) / 14, 0, 1)[..., None]
+    wings += (wings * 0.60 - wings) * pale
+    image = Image.fromarray(p.clip(0, 255).astype(np.uint8))
+    return lettered(image, F4_CODES, "WW", (74, 76, 80))
+
+
+F4_CODES = [(1800, 92, 1904, 158), (134, 388, 238, 456)]
+
+
+def desert_paint(image):
+    """Sand, brown and pale green, from the source's green camouflage."""
+    p = np.asarray(image).astype(float)
+    level = p.mean(-1, keepdims=True)
+    warm = p[..., 0] - p[..., 2]
+    olive = np.clip(1 - np.abs(level[..., 0] - 82) / 26, 0, 1) * np.clip((warm - 8) / 8, 0, 1)
+    rust = np.clip((warm - 48) / 30, 0, 1) * (p[..., 1] - p[..., 2] < 60)
+    # Only the airframe: the bottom rows hold wheels, engines and lamps.
+    olive[int(0.86 * len(p)) :] = 0
+    rust[int(0.86 * len(p)) :] = 0
+    even = lambda mask: np.asarray(
+        Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(len(p) / 400)), float
+    ) / 255
+    rust = np.clip(even(rust > 0.1) * 6 - 2.5, 0, 1)
+    olive = (olive > 0.15) * (1 - rust)
+    out = p + (np.array((184, 156, 118)) * (level / 84) ** 0.6 - p) * olive[..., None]
+    out += (np.array((126, 92, 66)) * (level / 140) ** 0.6 - out) * rust[..., None]
+    return Image.fromarray(out.clip(0, 255).astype(np.uint8))
+
+
+def eagle_paint(image):
+    """Seams that sample the sheet's white background take the paint beside them."""
+    p = np.asarray(image).astype(float)
+    nose = p[int(len(p) * 0.18) : int(len(p) * 0.351), int(len(p) * 0.396) : int(len(p) * 0.698)]
+    grey = np.median(nose[nose.min(-1) < 150], axis=0)
+    nose[nose.min(-1) > grey.min() + 12] = grey  # the radome is one plain colour
+    known = p.min(-1) < 198
+    for _ in range(4):  # the soft edge of the white too
+        known[1:] &= known[:-1]
+        known[:-1] &= known[1:]
+        known[:, 1:] &= known[:, :-1]
+        known[:, :-1] &= known[:, 1:]
+    for _ in range(16):
+        total, count = np.zeros_like(p), np.zeros(known.shape)
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            beside = np.roll(known, step, axis)
+            total += np.roll(p, step, axis) * beside[..., None]
+            count += beside
+        reach = ~known & (count > 0)
+        p[reach] = total[reach] / count[reach][:, None]
+        known |= reach
+    p[~known] = (148, 151, 153)
+    return Image.fromarray(p.astype(np.uint8))
+
+
+F4 = {
+    "mesh": "Models/f4.ac",
+    "animations": "Models/f4.xml",
+    "skins": ["texture.png"],
+    "drop": ["HDR*", "pylons", "catap", "lampes?"],
+    "extra": [one_pilot(-8.73, -1.14), one_pilot(-7.08, -1.10)],
+    "controls": [(r"sim/multiplay/generic/float\[17\]", "flaps")],
+    "heat": {"postcomb": (3.95, 3.2, 1.0, 0.53, -0.85)},
+    "added": [
+        lathe(f"nozzle{y}", (0.20, 0.19, 0.18), (3.75, y, -0.85), (1, 0, -0.06), [(0, 0.46), (0.62, 0.40), (0.62, 0.375), (0, 0.43)], 32)
+        for y in (-0.53, 0.53)
+    ],
+    "smooth": ["nozzle*"],
+    "glass_color": (0.16, 0.18, 0.18),
+    "panels": 0.8,
+}
+F4_CREDIT = [
+    "Emmanuel Baranger, Paolo Amoroso and Manuel Ace, F-4 for FlightGear, GPL (version 2 text supplied)",
+    PILOT,
+]
+
+
 AIRCRAFT = {
+    "f4": {
+        **F4,
+        "stem": "f4",
+        "credit": F4_CREDIT,
+        "skin_files": ["Models/Liveries/2048x2048/moderngrey.png"],
+        "adjust": {0: weasel_paint},
+        "fit": (90, -78, 58.5, -21),
+    },
+    "f4e": {
+        **F4,
+        "stem": "f4e",
+        "credit": F4_CREDIT,
+        "skin_files": ["Models/Liveries/2048x2048/USAFcamo.png"],
+        "adjust": {0: desert_paint},
+        "fit": (94, -69, 57, -21),
+    },
+    "f4j": {
+        **F4,
+        "stem": "f4j",
+        "credit": F4_CREDIT,
+        "skin_files": ["Models/Liveries/2048x2048/Navy2.png"],
+        "fit": (94, -92, 63, -20),
+    },
+    "f14": {
+        "stem": "f14",
+        "credit": ["Richard Harrison, Enrique Laso, Flying Toaster and others, F-14 for FlightGear, GPL", PILOT],
+        "mesh": "Models/f-14b.ac",
+        "animations": "Models/f-14b.xml",
+        "skins": [
+            "side1.nasa.png", "side2.nasa.png", "topbottom1.nasa.png", "topbottom2.nasa.png",
+            "f-14b-all-atlas-0.jpg",
+        ],
+        "skin_files": [
+            *(f"Models/Liveries/{n}.VF-2_Bounty Hunters.png" for n in ("side1", "side2", "topbottom1", "topbottom2")),
+            "Models/f-14b-all-atlas-0.jpg",
+        ],
+        "fit": (29, -16, 22.73, -6),
+        "drop": [
+            "mm_stores-model", "mm_f14-fx", "grip", "lock-shoot-lights", "Ladder*", "*Inside", "gear-indexer*",
+            "LandingLight-on", "pilot-handle", "CatBar*",
+        ],
+        "extra": [one_pilot(-8.23, -1.18), one_pilot(-6.73, -1.14)],
+        "controls": [
+            (r"sim/multiplay/generic/float\[0\]", "sweep"),
+            (r"sim/multiplay/generic/float\[[23]\]", "flaps"),
+            (r"sim/multiplay/generic/float\[[45]\]", "elevator"),
+        ],
+        "ranges": {"sweep": (0.294117647, 1.0)},
+        "shows": [
+            (["CanvasSeal", "CanvasSeal.005"], "sweep", -2, -1),
+            (["CanvasSeal.001", "CanvasSeal.004"], "sweep", -1, 0.434),
+            (["CanvasSeal.002", "CanvasSeal.003"], "sweep", 0.434, 2),
+        ],
+        "glass": ["Canopy_0", "Windshield_0"],
+        "glass_color": (0.16, 0.18, 0.18),
+        "heat": {"Reheat?": (8.2, 6.8, 1.0, 1.485, -1.255), "InNozzle*": (8.6, 7.4, 0.6, 1.485, -1.255)},
+        "panels": 0.4,
+    },
+    "f15": {
+        "stem": "f15",
+        "credit": ["Richard Harrison, Enrico Castaldi and others, F-15C for FlightGear, GPL", PILOT],
+        "mesh": "Models/f15c.ac",
+        "animations": "Models/f15c.xml",
+        "more": [("Models/nozzleL.ac", "Models/nozzle-L.xml"), ("Models/nozzleR.ac", "Models/nozzle-R.xml")],
+        "skins": ["livery.AF80-0007.jpg", "common.png"],
+        "skin_files": ["Models/Liveries/livery.AF83-0018.jpg", "Models/common.png"],
+        "adjust": {0: eagle_paint},
+        "fit": (118, -71, 68, -27),
+        "drop": [
+            "aim-*", "mk-84", "rails", "tanks", "f15d-canopy", "CFT*", "aircraft-ladder", "*Fasteners",
+            "CanopyMirrors", "StandbyCompass", "CanopyWire", "Canopy*Light", "CanopyGlassInside",
+            "WindscreenGlassInside", "canopy-outside-handle", "Fan?HighSpeed*", "convexhull", "*Bulb",
+        ],
+        "extra": [one_pilot(-8.15, -0.07)],
+        "paint": [(["CanopyBackCover"], DARK)],
+        "controls": [
+            (r"sim/multiplay/generic/float\[1\]", "rudder"),
+            (r"sim/multiplay/generic/float\[[23]\]", "aileron"),
+            (r"sim/multiplay/generic/float\[[45]\]", "elevator"),
+        ],
+        # The big brake on the back, held up by its ram.
+        "moves": [(["Airbrake", "AirbrakeInside"], "turn", "brake", (-0.7927, 0, 1.1368), (0, -1, 0), [(0, 0), (1, 0.62)])],
+        "glass": ["CanopyGlass", "WindscreenGlass"],
+        "glass_color": (0.16, 0.18, 0.18),
+        "heat": {"Afterburner?": (7.5, 6.0, 1.0, 0.71, 0.07), "Turbine?": (7.0, 5.9, 1.0, 0.71, 0.07)},
+        "panels": 0.3,
+    },
+    "f16": {
+        "stem": "f16",
+        "credit": [
+            "Erik Hofman, J Maverick 16, Nikolai V. Chr., Richard Harrison and others, "
+            "F-16 for FlightGear, GPL version 2 or later",
+            PILOT,
+        ],
+        "mesh": "Models/f16.ac",
+        "animations": "Models/F-16.xml",
+        "skins": ["f16.png", "nozzle-GE.png"],
+        "skin_files": ["Models/Liveries/Block50/91-0352.png", "Models/nozzle-GE.png"],
+        "fit": (88, -59, 51, -21),
+        "drop": [
+            "?WStation?", "RNLAF_Tailroot", "Chute", "FlashLightProtector", "Afetrburner", "FanSpinning",
+            "FanRHighSpeed*", "Lights", "Logos", "Canopy*Inside", "NozzleRing", "PW_nozzle",
+        ],
+        "copies": [
+            (
+                "Models/nozzle-GE.ac", "nozzle", ["*"], (0, 0, 0),
+                ((7.72, 1.485, -1.255), (1, 0.82, 0.82), (4.61, 0, 0)),
+            ),
+        ],
+        "extra": [one_pilot(-7.15, -0.67)],
+        "controls": [
+            (r"sim/multiplay/generic/float\[4\]", "elevator"),
+            (r"sim/multiplay/generic/float\[[56]\]", "aileron"),
+            (r"surface-positions/flap-pos-norm", None),
+        ],
+        "steps": [
+            (["*UpperFlap", "*LowerFlap"], "flaps", (1.54, 2.35, 0.12), (0.150157, 0.987872, -0.039515), [(0, 0), (1, 20)]),
+            (["*UpperLef", "*LowerLef"], "flaps", (0.24, 3.0, 0.035), (0.550908, 0.834232, -0.02361), [(0, 0), (1, -18)]),
+        ],
+        "travel": {"elevator": 0.4},
+        "glass": ["Canopy*Outside"],
+        "glass_color": (0.30, 0.25, 0.14),
+        "heat": {"Turbine": (4.0, 2.9, 1.0, 0, 0), "nozzle/InNozzle*": (5.4, 4.4, 0.6, 0, 0)},
+        "panels": 0.3,
+    },
     "apa": {
         "stem": "apa",
         "credit": ["Alex Park, AH-64 for FlightGear, GPL"],
@@ -728,7 +963,7 @@ AIRCRAFT = {
         ],
         "extra": crew(-21.1, 0.50, -0.35),
         "moves": [spun(["Radome"], "radar", (10.02, 0.05, 6.85), (0, 0, 1))],
-        "adjust": {1: sentry_paint, 2: sentry_dish},
+        "adjust": {0: sentry_roof, 1: sentry_paint, 2: sentry_dish},
         "paint": [
             (
                 [

@@ -241,9 +241,14 @@ def read_animations(path, extra):
             table = sorted(entries)
         else:
             factor, offset = number(a, "factor", 1.0), number(a, "offset" + unit)
-            table = [(x, x * factor + offset) for x in (-1.0, 0.0, 1.0)]
+            low = number(a, "min" + unit, -math.inf)
+            high = number(a, "max" + unit, math.inf)
+            # Where a limit is met, the table bends.
+            bends = [(v - offset) / factor for v in (low, high) if factor and math.isfinite(v)]
+            xs = sorted({-1.0, 0.0, 1.0, *(x for x in bends if -1 < x < 1)})
+            table = [(x, min(max(x * factor + offset, low), high)) for x in xs]
             if channel in ("gear", "flaps", "brake", "hook", "bay", None):
-                table = table[1:]
+                table = [p for p in table if p[0] >= 0]
         if channel is None:
             xs, ys = zip(*table)
             table = [(0.0, float(np.interp(0, xs, ys)))]
@@ -445,11 +450,15 @@ def assemble(config, source, materials, meshes, animations):
                 meshes.append(mesh)
         materials += more
     # Such as four engines from one: file, name of the copy, object names, offset.
-    for name, copy, keep, offset in config.get("copies", []):
+    # A fifth entry scales the moved copy about that offset, aft, right and up.
+    for name, copy, keep, offset, *size in config.get("copies", []):
         more, added = read_ac(source / name)
         for mesh in added:
             if match(mesh.names, keep):
                 mesh.names = [f"{copy}/{n}" for n in mesh.names]
+                if size:
+                    middle, factors, target = map(np.array, size[0])
+                    mesh.points = (mesh.points - middle) * factors + target
                 mesh.points = mesh.points + np.array(offset)
                 for surface in mesh.surfaces:
                     surface.material += len(materials)
@@ -500,6 +509,11 @@ def assemble(config, source, materials, meshes, animations):
             else:
                 if step.channel != "gear" and match(mesh.names, config.get("hinge", [])):
                     step = rehinged(step, p)
+                # The control's own range in the source, where it is not 0 to 1.
+                if step.channel in config.get("ranges", {}):
+                    low, high = config["ranges"][step.channel]
+                    table = [((x - low) / (high - low), y) for x, y in step.table]
+                    step = Step(step.kind, step.channel, step.pivot, step.axis, table)
                 share = config.get("travel", {}).get(step.channel, 1)
                 if share != 1:
                     table = [(x, y * share) for x, y in step.table]

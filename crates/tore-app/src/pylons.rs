@@ -283,7 +283,7 @@ pub fn vertices<'a>(
         let seat = |pylon: &PylonPlace| {
             moved
                 .filter(|_| outside)
-                .map_or(([0.; 3], 0.), |a| detailed_shift(a, pylon, &dims))
+                .map_or(([0.; 3], 0.), |a| detailed_shift(a, pylon, &dims, size))
         };
         // Each pylon once, with what it carries.
         let mut drawn: Vec<&PylonPlace> = Vec::new();
@@ -448,7 +448,12 @@ fn hanger_attachment(
 /// How far to move a pylon and its stores, feet right, up and forward, so that
 /// they hang from the detailed exterior as they do from the imported one, and
 /// how much lower the stores go so that their fins stay under its slopes.
-fn detailed_shift(airframe: &Airframe, pylon: &PylonPlace, dims: &Dims) -> (Vector, f64) {
+fn detailed_shift(
+    airframe: &Airframe,
+    pylon: &PylonPlace,
+    dims: &Dims,
+    size: StoreSize,
+) -> (Vector, f64) {
     let p = pylon.point;
     let lugs = p[1] + dims.top;
     let desired = p[2] + dims.middle;
@@ -471,11 +476,26 @@ fn detailed_shift(airframe: &Airframe, pylon: &PylonPlace, dims: &Dims) -> (Vect
     }
     let mut drop: f64 = 0.;
     if surface - lugs > 0.05 {
-        for forward in [middle - 0.45 * dims.length, middle + 0.45 * dims.length] {
-            for side in [-dims.radius, 0., dims.radius] {
+        // Fins reach out sideways, further on stores beside a rack's bar, and
+        // stand above the body their lugs are on.
+        let beside = if pylon.slots.len() >= 2 {
+            shoulder(size)
+        } else {
+            0.
+        };
+        let fin = (0.36 * dims.diameter).max(dims.radius);
+        let rise = fin - dims.radius;
+        for (along, reach, rise) in [
+            (0.45, dims.radius, 0.),
+            (-0.35, fin, rise),
+            (-0.42, fin, rise),
+            (-0.49, fin, rise),
+        ] {
+            let forward = middle + along * dims.length;
+            for side in [-beside - reach, -reach, 0., reach, beside + reach] {
                 if let Some([h, 0.]) = airframe.detailed_underside(x + side, forward, height) {
                     // The gap the pylon leaves already takes up some slope.
-                    let over = (height - h) - (surface - lugs);
+                    let over = (height - h) - (surface - lugs) + rise;
                     if over < DROP_LIMIT {
                         drop = drop.max(over);
                     }

@@ -17,8 +17,14 @@ shading, pilots and paint corrections added.
 | ch47 | CH-47 | Melchior Franz, Maik Justus, Syd Adams, AndersG | GPL, no text supplied |
 | e2c | E-2C | Alexis Bory | GPL version 2 |
 | awacs | E-3B | Innis Cunningham, Vivian Meazza, David Culp, Julien Pierru | GPL, no text supplied |
+| f4 | F-4G (Wild Weasel tail code made here) | Emmanuel Baranger, Paolo Amoroso, Manuel Ace | GPL, version 2 text supplied |
+| f4e | F-4E (desert repaint made here) | Emmanuel Baranger, Paolo Amoroso, Manuel Ace | GPL, version 2 text supplied |
+| f4j | F-4B and F-4J | Emmanuel Baranger, Paolo Amoroso, Manuel Ace | GPL, version 2 text supplied |
+| f14 | F-14B | Richard Harrison, Enrique Laso, Flying Toaster and others | GPL as part of FGAddon, no text supplied |
+| f15 | F-15C | Richard Harrison; liveries Enrico Castaldi | GPL, no text supplied |
+| f16 | F-16C | Erik Hofman, J Maverick 16, Nikolai V. Chr., Richard Harrison and others | GPL, version 2 or later |
 | f22 | F-22 | Fabrizio Fracaroli | GPL, version 2 text supplied |
 
-The pilot in the A-4, A-7, AV-8B and F-22 is from the A-10. None of the FlightGear
-aircraft under version 2 states "or any later version" that we found: check that
-before distributing them with this GPL-3.0 program.
+The pilot in the A-4, A-7, AV-8B, F-4, F-14, F-15, F-16 and F-22 is from the A-10.
+Apart from the F-16, none of the FlightGear aircraft under version 2 states "or any
+later version" that we found: check that before distributing them with this GPL-3.0 program.
