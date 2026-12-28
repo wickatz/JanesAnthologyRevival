@@ -403,17 +403,26 @@ def match(names, patterns):
 
 def build(config, source):
     materials, meshes = read_ac(source / config["mesh"])
+    animations = read_animations(source / config["animations"], config.get("controls", []))
+    return assemble(config, source, materials, meshes, animations)
+
+
+def assemble(config, source, materials, meshes, animations):
+    """The meshes sorted into parts that move together."""
     # Such as a pilot from another aircraft, moved into this one's seat.
-    for name, keep, offset in config.get("extra", []):
+    for name, keep, offset, *floor in config.get("extra", []):
         more, added = read_ac(source / name)
         for mesh in added:
             if match(mesh.names, keep):
                 mesh.points = mesh.points + np.array(offset)
+                if floor:
+                    # Whatever would hang out below the cockpit is left off.
+                    high = mesh.points[:, 2] >= floor[0]
+                    mesh.surfaces = [s for s in mesh.surfaces if high[s.points].all()]
                 for surface in mesh.surfaces:
                     surface.material += len(materials)
                 meshes.append(mesh)
         materials += more
-    animations = read_animations(source / config["animations"], config.get("controls", []))
     order = config["skins"]
     parts = {}
     for mesh in meshes:
@@ -578,7 +587,8 @@ def write(config, parts, source, out):
     side = config.get("side", 2048)
     top = ["torehd 2", *(f"credit {c}" for c in config["credit"])]
     for i, (name, where) in enumerate(zip(config["skins"], config["skin_files"])):
-        image = Image.open(source / where).convert("RGB")
+        image = where if isinstance(where, Image.Image) else Image.open(source / where)
+        image = image.convert("RGB")
         if image.size != (side, side):
             image = image.resize((side, side), Image.LANCZOS)
         if i in config.get("adjust", {}):

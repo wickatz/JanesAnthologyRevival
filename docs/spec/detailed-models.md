@@ -12,7 +12,7 @@ and F/A-XX use the F-22A's model when they have none. Without the files the
 imported exterior is drawn as before.
 
 Models hold no retail data. Those in use are FlightGear aircraft, converted by
-`tools/import_flightgear.py`; credits and licences are in the header of each file
+`tools/import_flightgear.py` (the A-7E by `tools/make_a7_model.py`); credits and licences are in the header of each file
 and in [assets/aircraft/models/CREDITS.md](../../assets/aircraft/models/CREDITS.md).
 
 ## Drawing
