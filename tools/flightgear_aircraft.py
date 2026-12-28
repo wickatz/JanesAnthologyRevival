@@ -292,9 +292,8 @@ def av8_paint(image):
         most = dark if part[~marks].mean() > 0.5 else light
         out[y0:y1, x0:x1] = np.where(marks[..., None], most, out[y0:y1, x0:x1])
     # Formation lights at the wing tips, toned down.
-    for x0, y0, x1, y1 in ((28, 1060, 50, 1092), (678, 1060, 702, 1092)):
-        light_box = out[int(y0 * k) : int(y1 * k), int(x0 * k) : int(x1 * k)]
-        light_box[light_box.min(-1) > 190] = (150, 156, 150)
+    for x0, y0, x1, y1 in ((33, 1068, 45, 1087), (685, 1068, 697, 1087)):
+        out[int(y0 * k) : int(y1 * k), int(x0 * k) : int(x1 * k)] = (90, 96, 102)
     # The sensor window in the nose.
     y0, y1, x0 = int(15 * k), int(98 * k), int(1084 * k)
     window = out[y0:y1, x0 : int(1116 * k)]
@@ -323,6 +322,74 @@ def ac130_paint(image):
         points = star(draw, x * k, y * k, 13 * k, (52, 56, 60))
         draw.polygon(points, fill=(96, 101, 106))
     return image
+
+
+def noise(side, cell, seed):
+    """Smooth random blotches, about 0 to 1."""
+    rough = np.random.default_rng(seed).random((side // cell + 1,) * 2)
+    image = Image.fromarray((rough * 255).astype(np.uint8)).resize((side, side), Image.BICUBIC)
+    return np.asarray(image.filter(ImageFilter.GaussianBlur(cell / 6))) / 255
+
+
+def green_c130_paint(image):
+    """The transport in the wraparound greens of its day."""
+    image = c130_paint(image)
+    side = image.size[0]
+    k = side // 1024
+    p = np.asarray(image).astype(float)
+    paint = (p[..., 1] > p[..., 0] + 3) & (np.ptp(p, axis=-1) < 30)
+    level = p.mean(-1)
+    shade = (level / np.median(level[paint])).clip(0.55, 1.15)[..., None]
+    tones = np.array([[62, 74, 54], [84, 92, 62], [70, 73, 70]], float)
+    first, second = noise(side, 150 * k, 11), noise(side, 170 * k, 5)
+    pick = np.where(first > 0.56, 1, np.where(second > 0.60, 2, 0))
+    soft = [
+        np.asarray(Image.fromarray(((pick == i) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2 * k))) / 255
+        for i in range(3)
+    ]
+    coat = sum(s[..., None] * t for s, t in zip(soft, tones)) / sum(soft)[..., None]
+    image = Image.fromarray(np.where(paint[..., None], coat * shade, p).clip(0, 255).astype(np.uint8))
+    draw = ImageDraw.Draw(image)
+    for x, y in ((719, 60), (302, 227), (161, 404)):
+        points = star(draw, x * k, y * k, 12 * k, (30, 33, 30))
+        draw.polygon(points, fill=(74, 84, 60))
+    return image
+
+
+def ch47_paint(image):
+    """The Army's name on both sides."""
+    k = image.size[0] / 1024
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default(25 * k)
+    for x, y in ((480, 172), (540, 503)):
+        draw.text((x * k, y * k), "UNITED STATES ARMY", font=font, fill=(22, 24, 20), anchor="mm")
+    return image
+
+
+# The seat and crew of the A-10, moved to where another aircraft's sit.
+def crew(aft, right, up):
+    return [("Models/pilot.ac", ["Pilot", "seat"], (aft, side * right, up)) for side in (-1, 1)]
+
+
+SENTRY_GREY = (188, 190, 190)
+
+
+def sentry_paint(image):
+    """One grey overall: the source leaves control surfaces and tips white."""
+    p = np.asarray(image).astype(float)
+    pale = np.clip((p.min(-1) - 198) / 40, 0, 1)[..., None]
+    return Image.fromarray((p + (np.array(SENTRY_GREY) - p) * pale).astype(np.uint8))
+
+
+def sentry_dish(image):
+    """Without the unfinished lines beside the white band."""
+    p = np.asarray(image).copy()
+    side = p.shape[1]
+    p[:, int(0.615 * side) :] = (12, 12, 13)
+    return Image.fromarray(p)
+
+
+HAWKEYE_PROPS = [(-4.08, y, 0.0406) for y in (-3.3438, 3.3438)]
 
 
 def a10_greys(image):
@@ -570,6 +637,109 @@ AIRCRAFT = {
             *C130["moves"],
             *(m for i, at in enumerate(AC130_GUNS) for m in gun_moves([f"gun{i}"], i, at)),
         ],
+        "panels": 0.5,
+    },
+    "c130": {
+        **C130,
+        "stem": "c130",
+        "credit": [C130_CREDIT],
+        "fit": (68, -76, 99, -21),
+        "scale": 4.921,
+        "adjust": {0: green_c130_paint, 1: dark_blades},
+        "panels": 0.5,
+    },
+    "ch47": {
+        "stem": "ch47",
+        "credit": ["Melchior Franz, Maik Justus, Syd Adams, AndersG, CH-47 for FlightGear, GPL (no text supplied)", PILOT],
+        "mesh": "Models/ch47.ac",
+        "animations": "Models/CH47.xml",
+        "skins": ["paint1.png"],
+        "skin_files": ["Models/paint2.png"],
+        "adjust": {0: ch47_paint},
+        "fit": (135, -113, 68, -29),
+        "scale": 9.843,
+        "middle": 12.0,
+        # The instrument panels: too small to see through the windows.
+        "drop": [
+            "CDU.screen", "Cube.002", "Ebrake.lever", "FirePull", "LHpanel", "RHpanel*", "OHpanel",
+            "RadAlt*", "Sphere*", "canted.panel", "center.panel", "toggle*",
+        ],
+        "extra": crew(-9.0, 0.53, -1.02),
+        "paint": [
+            (["Cockpit", "Panel", "glareshield"], (0.10, 0.10, 0.10)),
+            (["Lengine.002"], (0.24, 0.23, 0.22)),
+        ],
+        "moves": [
+            spun(["Hub1", "Blade.1?", "pitchlink.1?"], "rotor", (-5.782, 0, 2.438), (0, 0, 1)),
+            spun(["Hub2", "Blade.2?", "pitchlink.2?"], "rotor", (6.045, 0, 3.496), (0, 0, -1)),
+        ],
+        "smooth": ["Blade*", "*tire*"],
+        "glass_color": (0.07, 0.08, 0.08),
+        "panels": 0.5,
+    },
+    "e2c": {
+        "stem": "e2c",
+        "credit": ["Alexis Bory, E-2C for FlightGear, GPL version 2", PILOT],
+        "mesh": "Models/E-2C-model.ac",
+        "animations": "Models/E-2C-Hawkeye.xml",
+        "skins": ["E-2C-texture-1.png", "E-2C-texture-2.png"],
+        "skin_files": ["Models/E-2C-texture-1.png", "Models/E-2C-texture-2.png"],
+        "fit": (38, -45, 60, -14),
+        "scale": 4.921,
+        "drop": [
+            "Prplr-disk-?", "cylinder",
+            # Bolts, cables and rods of the gear, too small to see.
+            "UC-N-detail*", "UC-*Spring", "UC-*Cable", "UC-*Crank", "UC-*RotationRod*", "UC-NWowCisors*",
+            "UC-N-steering*", "UC-*Gimbal", "UC-NAft*", "UC-NDownLockGear", "UC-*WowCisors*", "windshield-wiper*",
+            "AXIS-*",
+        ],
+        "extra": [(name, ["Pilot"], at) for name, _, at in crew(-10.1, 0.42, -1.72)],
+        "moves": [
+            *(
+                spun([f"Prplr-{n}", f"blur{n}", f"tips{n}"], "propeller", at, (-1, 0, 0))
+                for n, at in zip("LR", HAWKEYE_PROPS)
+            ),
+            spun(["Rotodome"], "radar", (1.069, 0, 2.36), (0.0188, 0, 1)),
+        ],
+        "shows": [(["blade-*"], "power", 0, 0.5), (["blur?", "tips?"], "power", 0.5, 2)],
+        "smears": [
+            (["blur?"], ((0.10, 0.10, 0.11), smeared(HAWKEYE_PROPS, (-1, 0, 0), 4, 0.10, 0.50))),
+            (["tips?"], ((0.60, 0.55, 0.52), smeared(HAWKEYE_PROPS, (-1, 0, 0), 4, 0.10, 0.45))),
+        ],
+        "added": [
+            r
+            for n, at in zip("LR", HAWKEYE_PROPS)
+            for r in (ring(f"blur{n}", at, (-1, 0, 0), 0.40, 2.0), ring(f"tips{n}", at, (-1, 0, 0), 2.0, 2.10))
+        ],
+        "glass_color": (0.09, 0.09, 0.08),
+        "panels": 0.7,
+    },
+    "awacs": {
+        "stem": "awacs",
+        "credit": ["Innis Cunningham, Vivian Meazza, David Culp and Julien Pierru, E-3B for FlightGear, GPL (no text supplied)", PILOT],
+        "mesh": "Models/E3B.ac",
+        "animations": "Models/E3B.xml",
+        "skins": ["E3-1.rgb", "E3-2.rgb", "radome.rgb"],
+        "skin_files": ["Models/E3-1.rgb", "Models/E3-2.rgb", "Models/radome.rgb"],
+        "fit": (103, -125, 109, -19),
+        "scale": 4.921,
+        "drop": [
+            "console?", "screen*", "fuselage-inner", "fuselage-floor", "aft-bulkhead", "disk",
+        ],
+        "extra": crew(-21.1, 0.50, -0.35),
+        "moves": [spun(["Radome"], "radar", (10.02, 0.05, 6.85), (0, 0, 1))],
+        "adjust": {1: sentry_paint, 2: sentry_dish},
+        "paint": [
+            (
+                [
+                    "nose", "lw?", "rw?", "?h?bail", "?h?bflap", "?hsp?", "?hfiletflap", "?hwingtip", "wingtiprh",
+                    "?helevator", "panel*", "vertstab-c", "rudder", "leflap", "rhleflap", "*leslat",
+                ],
+                tuple(v / 255 for v in SENTRY_GREY),
+            ),
+        ],
+        "glass": ["window*", "?eyebrow-window"],
+        "glass_color": (0.05, 0.06, 0.07),
         "panels": 0.5,
     },
     "a4": {

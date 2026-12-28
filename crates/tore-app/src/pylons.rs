@@ -45,6 +45,11 @@ use tore_sim::combat::hardpoints::{
 use tore_sim::combat::store_sizes::StoreSize;
 use tore_world::snapshot::{StoreLook, StorePose};
 
+/// The furthest stores go down, feet, to clear a sloping detailed wing.
+const DROP_LIMIT: f64 = 1.;
+/// How far above the lugs a hanger's foot can reach.
+const FOOT: f64 = 0.04;
+
 /// Pylon and rack grey, linear RGB (fitted).
 const PYLON: [f32; 3] = [0.5, 0.52, 0.54];
 /// Tank and pod body colours (fitted).
@@ -278,7 +283,7 @@ pub fn vertices<'a>(
         let seat = |pylon: &PylonPlace| {
             moved
                 .filter(|_| outside)
-                .map_or([0.; 3], |a| detailed_shift(a, pylon, &dims))
+                .map_or(([0.; 3], 0.), |a| detailed_shift(a, pylon, &dims))
         };
         // Each pylon once, with what it carries.
         let mut drawn: Vec<&PylonPlace> = Vec::new();
@@ -297,10 +302,15 @@ pub fn vertices<'a>(
                 && !drawn.contains(&&place.pylon)
             {
                 drawn.push(&place.pylon);
-                let shift = seat(&place.pylon);
+                let (shift, drop) = seat(&place.pylon);
+                let foot = place.pylon.point[1] + dims.top + FOOT;
                 hanger(
                     out,
-                    &|p: Vector| at(std::array::from_fn(|i| p[i] + shift[i])),
+                    // Lowered stores keep their pylon's top in the wing.
+                    &|p: Vector| {
+                        let low = if p[1] <= foot { drop } else { 0. };
+                        at([p[0] + shift[0], p[1] + shift[1] - low, p[2] + shift[2]])
+                    },
                     airframe,
                     &place.pylon,
                     &dims,
@@ -310,8 +320,9 @@ pub fn vertices<'a>(
             }
         }
         for place in places.iter().filter(|p| p.held) {
-            let shift = seat(&place.pylon);
-            let centre = at(std::array::from_fn(|i| place.centre[i] + shift[i]));
+            let (shift, drop) = seat(&place.pylon);
+            let c = place.centre;
+            let centre = at([c[0] + shift[0], c[1] + shift[1] - drop, c[2] + shift[2]]);
             match (store.look, shape) {
                 (StoreLook::Store, Some(shape)) => mesh(out, shape, centre, &basis, palette),
                 (look, _) => body(
@@ -435,8 +446,9 @@ fn hanger_attachment(
 }
 
 /// How far to move a pylon and its stores, feet right, up and forward, so that
-/// they hang from the detailed exterior as they do from the imported one.
-fn detailed_shift(airframe: &Airframe, pylon: &PylonPlace, dims: &Dims) -> Vector {
+/// they hang from the detailed exterior as they do from the imported one, and
+/// how much lower the stores go so that their fins stay under its slopes.
+fn detailed_shift(airframe: &Airframe, pylon: &PylonPlace, dims: &Dims) -> (Vector, f64) {
     let p = pylon.point;
     let lugs = p[1] + dims.top;
     let desired = p[2] + dims.middle;
@@ -448,7 +460,7 @@ fn detailed_shift(airframe: &Airframe, pylon: &PylonPlace, dims: &Dims) -> Vecto
     let near = 0.15 * dims.length;
     let found = airframe.detailed_underside(p[0], middle, surface);
     let Some([mut height, inboard]) = found else {
-        return [0.; 3];
+        return ([0.; 3], 0.);
     };
     // The lowest of the wing over the pylon, so nothing shows on top of it.
     let x = (p[0].abs() - inboard).max(0.) * p[0].signum();
@@ -457,7 +469,21 @@ fn detailed_shift(airframe: &Airframe, pylon: &PylonPlace, dims: &Dims) -> Vecto
             height = height.min(h);
         }
     }
-    [x - p[0], height - surface, 0.]
+    let mut drop: f64 = 0.;
+    if surface - lugs > 0.05 {
+        for forward in [middle - 0.45 * dims.length, middle + 0.45 * dims.length] {
+            for side in [-dims.radius, 0., dims.radius] {
+                if let Some([h, 0.]) = airframe.detailed_underside(x + side, forward, height) {
+                    // The gap the pylon leaves already takes up some slope.
+                    let over = (height - h) - (surface - lugs);
+                    if over < DROP_LIMIT {
+                        drop = drop.max(over);
+                    }
+                }
+            }
+        }
+    }
+    ([x - p[0], height - surface, 0.], drop)
 }
 
 /// What holds a pylon's `on` stores of `dims` up: the pylon slab from the

@@ -13,6 +13,10 @@ shading, pilots and paint corrections added.
 | apa | AH-64 | Alex Park | "GPL", no version named |
 | av8 | Harrier GR3 | Petar Jedvaj, Andy Ross, Gary Brown and others; reshaped into the AV-8B and painted by this project | GPL, version 3 text supplied |
 | b747 | 747-400 | Gijs de Rooy, Markus Bulik and others | GPL, version 2 text supplied |
+| c130 | C-130 (green repaint made here) | Emmanuel Baranger and others | GPL, version 2 text supplied |
+| ch47 | CH-47 | Melchior Franz, Maik Justus, Syd Adams, AndersG | GPL, no text supplied |
+| e2c | E-2C | Alexis Bory | GPL version 2 |
+| awacs | E-3B | Innis Cunningham, Vivian Meazza, David Culp, Julien Pierru | GPL, no text supplied |
 | f22 | F-22 | Fabrizio Fracaroli | GPL, version 2 text supplied |
 
 The pilot in the A-4, A-7, AV-8B and F-22 is from the A-10. None of the FlightGear

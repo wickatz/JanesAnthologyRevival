@@ -44,6 +44,8 @@ enum Channel {
     Propeller,
     Rotor,
     TailRotor,
+    /// A radar dish's angle in turns, 0 to 1.
+    Radar,
     /// The main rotor disk's lean in radians: forward, then right.
     RotorTilt(usize),
     /// Vectored nozzles, degrees down from straight aft.
@@ -55,6 +57,8 @@ enum Channel {
 /// The drawn speed of propellers, turns a second (fitted): slow enough for the
 /// smear of their blades to be seen turning at any frame rate.
 const PROPELLER_TURNS: f64 = 2.;
+/// A radar dish's speed: the E-2C's and E-3's six turns a minute.
+const RADAR_TURNS: f64 = 0.1;
 /// Where a gunship's guns point without a mount pose: left and a little down.
 const GUN_REST: [f64; 2] = [-0.5, -0.2];
 fn gun(name: &str) -> Option<usize> {
@@ -74,6 +78,7 @@ impl Channel {
             "propeller" => Self::Propeller,
             "rotor" => Self::Rotor,
             "tail-rotor" => Self::TailRotor,
+            "radar" => Self::Radar,
             "rotor-forward" => Self::RotorTilt(0),
             "rotor-right" => Self::RotorTilt(1),
             "nozzle" => Self::Nozzle,
@@ -107,6 +112,7 @@ impl Channel {
                 (s.ticks as f64 * crate::flight::DT * PROPELLER_TURNS).rem_euclid(1.)
             }
             Self::Propeller => 0.,
+            Self::Radar => (s.ticks as f64 * crate::flight::DT * RADAR_TURNS).rem_euclid(1.),
             Self::Rotor => RotorSpin::of(s).map_or(0., |spin| spin.main_angle(s) / TAU),
             Self::TailRotor => RotorSpin::of(s).map_or(0., |spin| spin.tail_angle(s) / TAU),
             Self::RotorTilt(axis) => {
