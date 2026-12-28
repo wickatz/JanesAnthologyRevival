@@ -241,7 +241,9 @@ def airframe():
     rows = [(base - middle) * k + middle + [x, 0, 0] for x, k in lip]
     add("lip", np.concatenate(rows[:4]), grid(4, 48), texture=None, color=(0.62, 0.10, 0.08))
     add("duct", np.concatenate(rows[3:]), grid(3, 48), texture=None, color=(0.42, 0.42, 0.41))
-    lathe("fan", (2.6, 0, -0.67), (-1, 0, 0), [(0.16, 0.01), (0.10, 0.12), (0, 0.2), (0, 0.7)], color=(0.05, 0.05, 0.055))
+    back = np.concatenate([rows[-1], [middle + [2.6, 0, 0]]])
+    add("fan", back, [(i, (i + 1) % 48, 48) for i in range(48)], texture=None, color=(0.05, 0.05, 0.055))
+    lathe("spinner", (2.6, 0, -0.67), (-1, 0, 0), [(0.18, 0.01), (0.11, 0.11), (0, 0.17)], color=(0.16, 0.16, 0.17))
 
     glass = dict(texture=None, crease=60, material=GLASS)
     arc = dict(count=25, start=0.0, end=math.pi)
@@ -286,7 +288,7 @@ def airframe():
 
 def wings(side):
     label = "r" if side > 0 else "l"
-    root, fold, tip = 0.55, 3.55, SPAN
+    root, fold, tip = 0.0, 3.55, SPAN
     # The outer panel's leading edge stands forward: the saw tooth.
     def rows(a, b, notch=0.0, count=4):
         return [wing_at(y, notch) for y in np.linspace(a, b, count)]
@@ -450,7 +452,7 @@ def paint():
         stamp(view, "300", *place(1.45, 0.14), 42)
         stamp(view, "USS JOHN F KENNEDY", *place(8.8, -0.18), 20)
         stamp(view, "RESCUE", *place(3.4, 0.34), 15, RED)
-        stamp(view, "DANGER  JET INTAKE", *place(1.95, -0.66), 13, RED)
+        stamp(view, "DANGER  JET INTAKE", *place(2.35, -0.66), 13, RED)
         star(view, *place(7.35, 0.02), 42)
         side.paste(view, (0, SIDE // 2 if right else 0))
     planes = []
@@ -502,7 +504,7 @@ def controls():
     full = lambda y: [(-1, -y), (0, 0), (1, y)]
     out = [
         (["rudder"], turn("rudder", *hinge(lambda z: (9.55 + (z - 0.8) * 1.12, 13.12 + (z - 0.8) * 0.12), 0.96, 2.04), full(24))),
-        (["brake"], turn("brake", (5.55, 0, -1.18), (0, 1, 0), [(0, 0), (1, 60)])),
+        (["brake"], turn("brake", (5.55, 0, -1.18), (0, 1, 0), [(0, 0), (1, 50)])),
         (["hook"], turn("hook", (10.0, 0, -0.90), (0, 1, 0), [(0, 0), (1, 42)])),
     ]
     for side, label in ((-1, "l"), (1, "r")):

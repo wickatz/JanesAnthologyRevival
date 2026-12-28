@@ -423,6 +423,16 @@ def assemble(config, source, materials, meshes, animations):
                     surface.material += len(materials)
                 meshes.append(mesh)
         materials += more
+    for name, tone, points, faces in config.get("added", []):
+        surfaces = []
+        for face in faces:
+            s = Surface()
+            s.points, s.smooth, s.material = np.array(face), True, len(materials)
+            s.uv = np.zeros((len(face), 2))
+            surfaces.append(s)
+        meshes.append(Mesh([name], None, 40.0, np.array(points, float), surfaces))
+        materials.append((tone, 0))
+    materials = [(config.get("tint", {}).get(tuple(c), c), t) for c, t in materials]
     order = config["skins"]
     parts = {}
     for mesh in meshes:
@@ -449,9 +459,13 @@ def assemble(config, source, materials, meshes, animations):
                     table = [(x, y * share) for x, y in step.table]
                     step = Step(step.kind, step.channel, step.pivot, step.axis, table)
                 steps.append(direct(step, center, side))
-        for patterns, step in config.get("steps", []):
+        for patterns, channel, pivot, axis, table in config.get("steps", []):
             if match(mesh.names, patterns):
-                steps.append(step(center, side))
+                # Written for the right side; the left one is its mirror image.
+                pivot = np.array(pivot) * [1, side, 1]
+                axis = np.array(axis, float) * [side, 1, side]
+                table = [(x, math.radians(y)) for x, y in table]
+                steps.append(Step("turn", channel, pivot, axis, table))
         texture = Path(mesh.texture).name if mesh.texture else None
         skin = order.index(texture) if texture in order else -1
         clear = np.array([m[1] > 0.02 for m in materials])[material]
@@ -465,6 +479,12 @@ def assemble(config, source, materials, meshes, animations):
         color = np.where(clear[:, None], config.get("glass_color", (0.45, 0.48, 0.50)), color)
         heat = config.get("heat", {})
         hot = next((v for k, v in heat.items() if match(mesh.names, [k])), None)
+        if hot is not None:
+            # Finer, so that the glow can fade from the middle outward.
+            for _ in range(2 if len(p) < 400 else 0):
+                p, n, uv = (quarters(v) for v in (p, n, uv))
+                color, clear = np.tile(color, (4, 1)), np.tile(clear, 4)
+                skin = np.tile(skin, 4) if np.ndim(skin) else skin
         warmth = np.zeros(p.shape[:2])
         if hot is not None:
             # Hottest deep inside, cooling toward the lip, and only on the faces
@@ -474,6 +494,8 @@ def assemble(config, source, materials, meshes, animations):
             inward = np.stack([p[..., 1] - side * out, p[..., 2] - up], -1)
             facing = -(n[..., 1:] * inward).sum(-1)
             back = np.abs(n[..., 0]) > 0.8
+            wide = np.linalg.norm(inward, axis=-1)
+            warmth = warmth * np.where(back, np.clip(1.1 - (wide / 0.5) ** 2, 0.25, 1), 1)
             warmth = np.where((facing > 0) | back, warmth, 0)
         key = (tuple(id_of(s) for s in steps), shown)
         # Half a skin more marks paint that gets the game's own panel lines.
@@ -485,6 +507,14 @@ def assemble(config, source, materials, meshes, animations):
     if not parts:
         raise SystemExit("nothing is left of the model")
     return [(s, g, [np.concatenate(c) for c in zip(*pieces)]) for s, g, pieces in parts.values()]
+
+
+def quarters(corners):
+    """Each triangle's corner values split into four smaller triangles'."""
+    a, b, c = corners[:, 0], corners[:, 1], corners[:, 2]
+    ab, bc, ca = (a + b) / 2, (b + c) / 2, (c + a) / 2
+    split = ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca))
+    return np.concatenate([np.stack(t, 1) for t in split])
 
 
 def id_of(step):
@@ -596,6 +626,10 @@ def write(config, parts, source, out):
         image.save(out / f"{stem}_{i}.jpg", quality=92, subsampling=0)
         top.append(f"skin {stem}_{i}.jpg")
     top.append(f"panels {config.get('panels', 0.0):g}")
+    if "flame" in config:
+        # From where the game's flame starts to this model's nozzles.
+        (aft, up), (start, height) = config["flame"]
+        top.append(f"flame 0 {middle - scale * aft - start:.4g} {scale * up + lift - height:.4g}")
     top += [f"mesh {count} {len(order)}", *header, "end\n"]
     data = "\n".join(top).encode() + b"".join(vertices) + order.tobytes()
     (out / f"{stem}.hdm").write_bytes(data)

@@ -120,6 +120,8 @@ pub struct Model {
     pub greys: [u8; 2],
     /// Strength of the panel lines drawn over paint whose skin number has a half.
     pub panels: f32,
+    /// From the imported engine flame to this model's nozzles: right, forward, up.
+    pub flame: [f32; 3],
     corners: [[f32; 3]; 8],
 }
 
@@ -166,6 +168,7 @@ impl Model {
         }
         let (mut skins, mut parts) = (Vec::new(), Vec::<Part>::new());
         let (mut vertices, mut indices, mut panels) = (0, 0, 0.);
+        let mut flame = [0.; 3];
         for (number, line) in lines.enumerate() {
             let bad = || format!("detailed model line {}: {line}", number + 2);
             let words: Vec<_> = line.split_whitespace().collect();
@@ -181,6 +184,7 @@ impl Model {
                 ["panels", strength] => {
                     [panels] = numbers(&[strength]).ok_or_else(bad)?;
                 }
+                ["flame", shift @ ..] => flame = numbers(shift).ok_or_else(bad)?,
                 ["mesh", v, i] => (vertices, indices) = (v.parse()?, i.parse()?),
                 ["part", _name, a, b, c, d] if parts.len() < MAX_PARTS => {
                     let range = |from: &str, to: &str| -> AppResult<Range<u32>> {
@@ -292,6 +296,7 @@ impl Model {
             },
             greys: [0; 2],
             panels,
+            flame,
             corners: std::array::from_fn(|c| {
                 std::array::from_fn(|i| if c >> i & 1 == 0 { low[i] } else { high[i] })
             }),
@@ -309,7 +314,8 @@ impl Model {
         let heat = if s.exhaust > 0. {
             crate::engine_material::heat(s)
         } else {
-            0.
+            // A dull glow deep inside engines running without afterburner.
+            0.5 * crate::engine_material::heat(s)
         };
         let visible = self.parts.iter().enumerate().filter(|(_, part)| {
             part.shown.iter().all(|(channel, range)| {

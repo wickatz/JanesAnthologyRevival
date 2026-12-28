@@ -38,6 +38,7 @@ forward, up. The first line is `torehd 2`, the last `end`.
 - `credit TEXT`: author and licence.
 - `skin FILE`: a JPEG in the same folder, square, a power of two, all alike.
 - `panels STRENGTH`: of the shader's panel lines.
+- `flame RIGHT FORWARD UP`: moves the imported engine flame to this model's nozzles.
 - `mesh VERTICES INDICES`: counts.
 - `part NAME OPAQUE_START OPAQUE_END GLASS_START GLASS_END`: index ranges. The
   lines after it, up to the next part, move it, outermost first:

@@ -12,11 +12,68 @@
 - extra: meshes from other files: file, object names, offset (aft, right, up).
 - hinge: control surfaces whose published hinge lines miss the mesh.
 - travel: share of a control's published travel to use.
+- steps: hinges the source lacks, for the right side: object names, control,
+  pivot, axis, and (control, degrees) pairs.
+- added: meshes made here: name, color, points, faces.
+- tint: replacements for material colors.
+- flame: this model's nozzle exit (metres aft, up) and where the game's own
+  flame starts (its units forward, up).
 - panels: strength of the panel lines the game adds to plain paint.
 """
 
+import math
+
 import numpy as np
 from PIL import Image
+
+
+def well(name, color, front, back, inner, outer, top):
+    """An open box seen from below; `inner` and `outer` are (right, up) of the
+    lower edges of its walls."""
+    points = [
+        (x, y, z)
+        for x in (front, back)
+        for y, z in ((inner[0], inner[1]), (inner[0], top), (outer[0], top), (outer[0], outer[1]))
+    ]
+    faces = [(1, 5, 6, 2), (0, 4, 5, 1), (2, 6, 7, 3), (0, 1, 2, 3), (7, 6, 5, 4)]
+    if outer[0] < inner[0]:
+        faces = [f[::-1] for f in faces]
+    return name, color, points, faces
+
+
+def missile(name, front, right, up, length=3.6, radius=0.09, sides=12):
+    """A missile hung in a bay."""
+    rows = [(0, 0.004), (0.18, 0.5), (0.42, 1), (length, 1), (length, 0.004)]
+    points = [
+        (front + x, right + radius * r * math.cos(a), up + radius * r * math.sin(a))
+        for x, r in rows
+        for a in (2 * math.pi * i / sides for i in range(sides))
+    ]
+    faces = [
+        (r * sides + i, (r + 1) * sides + i, (r + 1) * sides + (i + 1) % sides, r * sides + (i + 1) % sides)
+        for r in range(len(rows) - 1)
+        for i in range(sides)
+    ]
+    faces = [f[::-1] for f in faces]
+    for x, chord, reach in ((1.5, 0.35, 0.2), (length - 0.35, 0.3, 0.2)):
+        for i in range(4):
+            a = math.pi / 4 + i * math.pi / 2
+            at = lambda aft, out: (
+                front + aft, right + out * math.cos(a), up + out * math.sin(a)
+            )
+            base = len(points)
+            points += [at(x, radius * 0.9), at(x + chord, radius * 0.9), at(x + chord, reach), at(x + chord * 0.7, reach)]
+            faces += [(base, base + 1, base + 2, base + 3), (base + 3, base + 2, base + 1, base)]
+    return name, (0.72, 0.73, 0.74), points, faces
+
+
+def a10_greys(image):
+    """The lighter of the two greys is cream in the source."""
+    p = np.asarray(image).astype(float)
+    warm = np.clip((p[..., 0] - p[..., 2]) / 12, 0, 1) * (np.ptp(p, axis=-1) < 40)
+    level = p.mean(-1) * 0.875
+    grey = np.stack([level * 0.975, level * 1.0, level * 1.02], -1)
+    return Image.fromarray((p + (grey - p) * warm[..., None]).clip(0, 255).astype(np.uint8))
 
 
 def f22_edges(image):
@@ -28,7 +85,7 @@ def f22_edges(image):
     top[white] = (176, 178, 181)
     # Panel outlines drawn in black become dark grey seams.
     ink = top.max(-1) < 90
-    top[ink] = top[ink] // 2 + 48
+    top[ink] = top[ink] // 3 + 78
     return Image.fromarray(p.astype(np.uint8))
 
 
@@ -60,7 +117,12 @@ AIRCRAFT = {
             "pave-*", "seeker", "UC-NFD-*",
             "*Glass-int",
         ],
+        "adjust": {0: a10_greys, 1: a10_greys},
         "extra": [("Models/pilot.ac", ["Pilot", "seat"], (0, 0, 0))],
+        "heat": {
+            "?ETurbineInside": (13.0, 11.0, 0.9, 1.47, 1.13),
+            "?EnginePodExdisk": (13.0, 11.9, 0.7, 1.47, 1.13),
+        },
         "panels": 0.35,
     },
     "f22": {
@@ -77,6 +139,22 @@ AIRCRAFT = {
         "extra": [("Models/pilot.ac", ["Pilot"], (-8.12, 0, -0.98))],
         "glass_color": (0.50, 0.36, 0.16),
         "hinge": ["*-rudder", "*-aileron", "*-flap"],
+        "controls": [(r"surface-positions/(left|right)-taileron-pos-norm", "elevator")],
+        "steps": [
+            # Folding doors under the main weapon bay.
+            (["down-missile-bay-door-*"], "bay", (0, 1.055, -1.68), (1, 0, 0), [(0, 0), (1, 92)]),
+            (["down-missile-bay-door-[24]"], "bay", (0, 0.365, -1.68), (1, 0, 0), [(0, 0), (1, 165)]),
+            (["*-main-door-up"], "gear", (1.61, 2.55, -0.73), (1, 0, 0), [(0, 0), (0.35, 95), (1, 95)]),
+            (["*-main-door-down"], "gear", (1.75, 0.78, -1.67), (1, 0, 0), [(0, 0), (0.35, -85), (1, -85)]),
+        ],
+        "added": [
+            well("bay", (0.66, 0.67, 0.67), -2.5, 1.74, (-1.04, -1.67), (1.04, -1.67), -1.15),
+            *(missile(f"missile{y}", -2.2, y, -1.42) for y in (-0.72, -0.25, 0.25, 0.72)),
+            well("wheel-well-r", (0.62, 0.63, 0.63), 1.70, 2.94, (0.82, -1.55), (2.0, -1.12), -0.75),
+            well("wheel-well-l", (0.62, 0.63, 0.63), 1.70, 2.94, (-0.82, -1.55), (-2.0, -1.12), -0.75),
+        ],
+        "tint": {(0.318, 0.349, 0.427): (0.36, 0.37, 0.38)},
+        "flame": ((7.0, -0.74), (-48, 0)),
         "travel": {"rudder": 0.6, "brake": 0.6},
         "heat": {
             "reheat-box": (6.6, 5.6, 1.0, 0.62, -0.72),

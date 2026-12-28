@@ -727,7 +727,12 @@ impl Airframe {
                 };
                 for i in 1..f.positions.len() - 1 {
                     for j in [0, i, i + 1] {
-                        let p = f.positions[j];
+                        let mut p = f.positions[j];
+                        if let Some(model) = detailed.filter(|_| flame) {
+                            for (p, shift) in p.iter_mut().zip(model.flame) {
+                                *p += shift;
+                            }
+                        }
                         let scale = model_scale;
                         let (x, y, z) = (p[0] * scale, p[2] * scale, p[1] * scale);
                         let (x, y) = (x * cb + y * sb, -x * sb + y * cb);
