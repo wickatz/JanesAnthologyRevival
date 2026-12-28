@@ -491,7 +491,9 @@ def assemble(config, source, materials, meshes, animations):
             # that look at the jet's own axis.
             aft, deep, amount, out, up = hot
             warmth = np.clip((aft - p[..., 0]) / max(aft - deep, 1e-6), 0, 1) * amount
-            inward = np.stack([p[..., 1] - side * out, p[..., 2] - up], -1)
+            # Some meshes hold both engines.
+            sides = np.where(p[..., 1].mean(1, keepdims=True) > 0, 1, -1)
+            inward = np.stack([p[..., 1] - sides * out, p[..., 2] - up], -1)
             facing = -(n[..., 1:] * inward).sum(-1)
             back = np.abs(n[..., 0]) > 0.8
             wide = np.linalg.norm(inward, axis=-1)
