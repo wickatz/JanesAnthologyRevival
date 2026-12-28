@@ -2,6 +2,19 @@
 use std::{io::Read, path::PathBuf};
 use tore_formats::aircraft::AircraftId;
 
+/// Folders searched, in order, for project artwork.
+pub fn asset_roots() -> crate::AppResult<Vec<PathBuf>> {
+    if let Some(path) = std::env::var_os("TORE_ASSET_DIR") {
+        return Ok(vec![PathBuf::from(path)]);
+    }
+    let mut roots = Vec::new();
+    if let Some(parent) = std::env::current_exe()?.parent() {
+        roots.push(parent.join("assets"));
+    }
+    roots.push(std::env::current_dir()?.join("assets"));
+    roots.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets"));
+    Ok(roots)
+}
 pub struct Image {
     pub width: u32,
     pub height: u32,
@@ -27,17 +40,7 @@ impl Image {
         })
     }
     pub fn load() -> crate::AppResult<Option<Self>> {
-        let mut roots = Vec::new();
-        if let Some(path) = std::env::var_os("TORE_ASSET_DIR") {
-            roots.push(PathBuf::from(path));
-        } else {
-            if let Some(parent) = std::env::current_exe()?.parent() {
-                roots.push(parent.join("assets"));
-            }
-            roots.push(std::env::current_dir()?.join("assets"));
-            roots.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets"));
-        }
-        for root in roots {
+        for root in asset_roots()? {
             let path = root.join("aircraft/engine-texture.rgba");
             match std::fs::File::open(&path) {
                 Ok(file) => {

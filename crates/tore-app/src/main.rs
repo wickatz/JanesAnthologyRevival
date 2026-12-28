@@ -46,6 +46,7 @@ mod countermeasure_renderer;
 mod crt;
 mod damage_art;
 mod debrief;
+mod detailed_model;
 mod diagnostics;
 mod direct_screen;
 mod e2_animation;

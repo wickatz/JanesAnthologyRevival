@@ -9,6 +9,11 @@ use std::{
     sync::Arc,
 };
 use tore_formats::{Pic, font::Font, shape::Shape};
+/// Feet from the camera beyond which an aircraft keeps its imported exterior:
+/// a fighter is then about ten pixels long (fitted).
+const DETAILED_RANGE: f64 = 6000.;
+/// The color index that says a vertex carries its smooth normal, not a color.
+const SMOOTH_NORMAL: f32 = -40.;
 /// One aircraft type ready to draw: the simulation's [`AircraftType`] plus the
 /// imported art, cockpit, HUD, animation rig and damage art. It dereferences
 /// to its type, so `airframe.profile`, `airframe.sensors` and
@@ -23,6 +28,9 @@ pub struct Airframe {
     pub streamer: Option<tore_formats::shape::StreamerDef>,
     pub atlas: Pic,
     damage_art: crate::damage_art::DamageArt,
+    /// Optional detailed exterior, drawn in place of the imported one while the
+    /// aircraft is intact (docs/spec/detailed-models.md).
+    detailed: Option<crate::detailed_model::Model>,
     pub palette: [[u8; 3]; 256],
     pub cockpit_pic: Pic,
     /// Instrument window frame named by the HUD, kept as cockpit palette
@@ -229,6 +237,19 @@ impl Airframe {
             }
         }
         let damage_art = crate::damage_art::DamageArt::load(id, data, &mut atlas, &poses)?;
+        // Devices such as the landing gear still come from the reviewed rig.
+        let detailed = if rig.is_some() {
+            crate::detailed_model::Model::load(id.stem(), &mut atlas, &palette)?
+        } else {
+            None
+        };
+        if let Some(model) = &detailed {
+            println!(
+                "Aircraft: {}, detailed exterior, {} triangles",
+                profile.id.label(),
+                model.triangle_count()
+            );
+        }
         kind.contrail_offsets = contrail_offsets(
             id,
             &poses[0],
@@ -242,6 +263,7 @@ impl Airframe {
             rig,
             atlas,
             damage_art,
+            detailed,
             palette,
             cockpit_pic: frame,
             panel,
@@ -590,7 +612,38 @@ impl Airframe {
         } else {
             self.animation_shape(s)
         };
-        let faces = self.transformed_faces(shape, s, damaged.is_some());
+        let mut faces = self.transformed_faces(shape, s, damaged.is_some());
+        let away: f64 = (0..3)
+            .map(|i| (camera.position[i] - s.position[i]).powi(2))
+            .sum();
+        // The stepped compatibility look keeps the imported exterior.
+        if let (Some(model), Some(rig)) = (&self.detailed, &self.rig)
+            && scenery.smooth_weather
+            && damaged.is_none()
+            && s.damage_fraction < 1.
+            && away < DETAILED_RANGE * DETAILED_RANGE
+        {
+            faces.retain(|f| rig.device(f.address));
+            for triangle in model.posed(s) {
+                for v in triangle.corners {
+                    let [right, forward, up] = v.position.map(|c| c * model_scale);
+                    let p = orient([right, up, forward]);
+                    let n = orient([v.normal[0], v.normal[2], v.normal[1]]);
+                    result.extend_from_slice(&[
+                        p[0] + at[0],
+                        p[1] + at[1],
+                        p[2] + at[2],
+                        v.uv[0],
+                        v.uv[1],
+                        if triangle.glass { -5. } else { -10. },
+                        n[0],
+                        n[1],
+                        n[2],
+                        SMOOTH_NORMAL,
+                    ]);
+                }
+            }
+        }
         // Positive when the stored normal faces the camera.
         let facing = |f: &tore_formats::shape::Face| {
             f.normal.map_or(1., |n| {
@@ -879,6 +932,7 @@ impl Airframe {
             streamer: None,
             atlas: pic(16),
             damage_art,
+            detailed: None,
             palette: std::array::from_fn(|i| [i as u8, 255 - i as u8, (i * 37 % 256) as u8]),
             cockpit_pic: pic(1),
             panel: pic(1),

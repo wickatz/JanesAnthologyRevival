@@ -237,6 +237,14 @@ impl Rig {
             |rig| rig.flame(address),
         )
     }
+    /// A device drawn over a detailed exterior: flames, landing gear, the speed
+    /// brake and the hook. A detailed model brings its own weapon bay.
+    pub fn device(&self, address: usize) -> bool {
+        matches!(
+            self.parts.get(&address),
+            Some(Part::Flame | Part::Brake | Part::Gear | Part::Hook)
+        )
+    }
     pub fn cold_nozzle(&self, address: usize) -> bool {
         match self.id {
             AircraftId::F14 => matches!(address, 0x48a6 | 0x48d5 | 0x48fc | 0x491b),
