@@ -190,12 +190,19 @@ pub struct Model {
     pub greys: [u8; 2],
     /// Strength of the panel lines drawn over paint whose skin number has a half.
     pub panels: f32,
-    /// From the imported engine flame to this model's nozzles: right, forward, up.
+    /// From the imported engine flames to this model's nozzles: outward, forward, up.
     pub flame: [f32; 3],
     corners: [[f32; 3]; 8],
 }
 
 impl Model {
+    /// How far one face of the imported engine flames moves. Flames on the left
+    /// move the other way sideways, so a pair closes in or spreads evenly.
+    pub fn flame_shift(&self, face: &[[f32; 3]]) -> [f32; 3] {
+        let [outward, forward, up] = self.flame;
+        let left = face.iter().map(|p| p[0]).sum::<f32>() < 0.;
+        [if left { -outward } else { outward }, forward, up]
+    }
     /// The installed model for an aircraft, or `None` when no asset folder has
     /// one.
     pub fn load(stem: &str, palette: &[[u8; 3]; 256]) -> AppResult<Option<Arc<Self>>> {
@@ -701,6 +708,19 @@ mod tests {
         assert_eq!(model.underside([8., 8.], 4., 3.), None);
         model.parts[0].shown.push((Channel::Gear, 0.5..1.));
         assert_eq!(model.underside([2., 2.], 4., 3.), None);
+    }
+    #[test]
+    fn a_pair_of_flames_moves_evenly_to_the_nozzles() {
+        let header = HEADER.replace("mesh 3 6", "flame -1 2 3\nmesh 3 6");
+        let (model, _) = Model::parse(&bytes(&header)).unwrap();
+        assert_eq!(
+            model.flame_shift(&[[3., 0., 0.], [5., 0., 0.]]),
+            [-1., 2., 3.]
+        );
+        assert_eq!(
+            model.flame_shift(&[[-3., 0., 0.], [-5., 0., 0.]]),
+            [1., 2., 3.]
+        );
     }
     #[test]
     fn tables_hold_their_ends() {

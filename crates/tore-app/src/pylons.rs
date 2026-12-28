@@ -483,7 +483,7 @@ fn detailed_shift(
         } else {
             0.
         };
-        let fin = (0.36 * dims.diameter).max(dims.radius);
+        let fin = (0.5 * dims.diameter).max(dims.radius);
         let rise = fin - dims.radius;
         for (along, reach, rise) in [
             (0.45, dims.radius, 0.),

@@ -711,8 +711,9 @@ def write(config, parts, source, out):
     top.append(f"panels {config.get('panels', 0.0):g}")
     if "flame" in config:
         # From where the game's flame starts to this model's nozzles.
-        (aft, up), (start, height) = config["flame"]
-        top.append(f"flame 0 {middle - scale * aft - start:.4g} {scale * up + lift - height:.4g}")
+        (aft, up, *side), (start, height, *was) = config["flame"]
+        outward = scale * side[0] - was[0] if side else 0
+        top.append(f"flame {outward:.4g} {middle - scale * aft - start:.4g} {scale * up + lift - height:.4g}")
     top += [f"mesh {count} {len(order)}", *header, "end\n"]
     data = "\n".join(top).encode() + b"".join(vertices) + order.tobytes()
     (out / f"{stem}.hdm").write_bytes(data)

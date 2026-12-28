@@ -513,6 +513,20 @@ def one_pilot(aft, up):
     return ("Models/a10pilot.ac", ["Pilot", "seat"], (aft, 0, up))
 
 
+def spread(p, known, reach):
+    """Grow the known paint into the rest by up to `reach` pixels."""
+    for _ in range(reach):
+        total, count = np.zeros_like(p), np.zeros(known.shape)
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            beside = np.roll(known, step, axis)
+            total += np.roll(p, step, axis) * beside[..., None]
+            count += beside
+        new = ~known & (count > 0)
+        p[new] = total[new] / count[new][:, None]
+        known = known | new
+    return known
+
+
 def lettered(image, boxes, text, fill):
     """New letters over a livery's old ones: each box is left, top, right, bottom of 2048."""
     k = image.size[0] / 2048
@@ -533,7 +547,8 @@ def weasel_paint(image):
     k = len(p) / 2048
     wings = p[int(760 * k) : int(1370 * k)]
     pale = np.clip((wings.mean(-1) - 118) / 14, 0, 1)[..., None]
-    wings += (wings * 0.60 - wings) * pale
+    match = np.median(wings[pale[..., 0] == 0], axis=0) / np.median(wings[pale[..., 0] == 1], axis=0)
+    wings += (wings * match - wings) * pale
     image = Image.fromarray(p.clip(0, 255).astype(np.uint8))
     return lettered(image, F4_CODES, "WW", (74, 76, 80))
 
@@ -544,6 +559,17 @@ F4_CODES = [(1800, 92, 1904, 158), (134, 388, 238, 456)]
 def desert_paint(image):
     """Sand, brown and pale green, from the source's green camouflage."""
     p = np.asarray(image).astype(float)
+    # The source's own tail code goes; the new coats spread over it.
+    for left, top, right, bottom in F4_CODES:
+        k = len(p) / 2048
+        box = np.s_[int(top * k) : int(bottom * k), int(left * k) : int(right * k)]
+        part, letters = p[box], p[box].mean(-1) > 125
+        for _ in range(3):
+            letters[1:] |= letters[:-1]
+            letters[:-1] |= letters[1:]
+            letters[:, 1:] |= letters[:, :-1]
+            letters[:, :-1] |= letters[:, 1:]
+        spread(part, ~letters, 40)
     level = p.mean(-1, keepdims=True)
     warm = p[..., 0] - p[..., 2]
     olive = np.clip(1 - np.abs(level[..., 0] - 82) / 26, 0, 1) * np.clip((warm - 8) / 8, 0, 1)
@@ -556,8 +582,8 @@ def desert_paint(image):
     ) / 255
     rust = np.clip(even(rust > 0.1) * 6 - 2.5, 0, 1)
     olive = (olive > 0.15) * (1 - rust)
-    out = p + (np.array((184, 156, 118)) * (level / 84) ** 0.6 - p) * olive[..., None]
-    out += (np.array((126, 92, 66)) * (level / 140) ** 0.6 - out) * rust[..., None]
+    out = p + (np.array((206, 180, 141)) * (level / 84) ** 0.6 - p) * olive[..., None]
+    out += (np.array((146, 110, 80)) * (level / 140) ** 0.6 - out) * rust[..., None]
     return Image.fromarray(out.clip(0, 255).astype(np.uint8))
 
 
@@ -573,15 +599,7 @@ def eagle_paint(image):
         known[:-1] &= known[1:]
         known[:, 1:] &= known[:, :-1]
         known[:, :-1] &= known[:, 1:]
-    for _ in range(16):
-        total, count = np.zeros_like(p), np.zeros(known.shape)
-        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
-            beside = np.roll(known, step, axis)
-            total += np.roll(p, step, axis) * beside[..., None]
-            count += beside
-        reach = ~known & (count > 0)
-        p[reach] = total[reach] / count[reach][:, None]
-        known |= reach
+    known = spread(p, known, 16)
     p[~known] = (148, 151, 153)
     return Image.fromarray(p.astype(np.uint8))
 
@@ -612,6 +630,7 @@ AIRCRAFT = {
     "f4": {
         **F4,
         "stem": "f4",
+        "flame": ((4.1, -0.88, 0.53), (-50, -1, 8.25)),
         "credit": F4_CREDIT,
         "skin_files": ["Models/Liveries/2048x2048/moderngrey.png"],
         "adjust": {0: weasel_paint},
@@ -620,6 +639,7 @@ AIRCRAFT = {
     "f4e": {
         **F4,
         "stem": "f4e",
+        "flame": ((4.1, -0.88, 0.53), (-42, -2, 8)),
         "credit": F4_CREDIT,
         "skin_files": ["Models/Liveries/2048x2048/USAFcamo.png"],
         "adjust": {0: desert_paint},
@@ -628,12 +648,14 @@ AIRCRAFT = {
     "f4j": {
         **F4,
         "stem": "f4j",
+        "flame": ((4.1, -0.88, 0.53), (-56, -3.5, 6)),
         "credit": F4_CREDIT,
         "skin_files": ["Models/Liveries/2048x2048/Navy2.png"],
         "fit": (94, -92, 63, -20),
     },
     "f14": {
         "stem": "f14",
+        "flame": ((8.2, -1.255, 1.485), (-14, 0, 4)),
         "credit": ["Richard Harrison, Enrique Laso, Flying Toaster and others, F-14 for FlightGear, GPL", PILOT],
         "mesh": "Models/f-14b.ac",
         "animations": "Models/f-14b.xml",
@@ -669,6 +691,7 @@ AIRCRAFT = {
     },
     "f15": {
         "stem": "f15",
+        "flame": ((7.9, 0.07, 0.71), (-60, -0.5, 8.5)),
         "credit": ["Richard Harrison, Enrico Castaldi and others, F-15C for FlightGear, GPL", PILOT],
         "mesh": "Models/f15c.ac",
         "animations": "Models/f15c.xml",
@@ -698,6 +721,7 @@ AIRCRAFT = {
     },
     "f16": {
         "stem": "f16",
+        "flame": ((5.1, 0), (-59, 0.5)),
         "credit": [
             "Erik Hofman, J Maverick 16, Nikolai V. Chr., Richard Harrison and others, "
             "F-16 for FlightGear, GPL version 2 or later",
