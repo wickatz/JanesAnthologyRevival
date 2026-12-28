@@ -193,8 +193,10 @@ def c130_paint(image):
     # The rescue marks' red, but not the navigation light's.
     red = np.clip((p[..., 0] - p[..., 1]) / 40, 0, 1)
     red[int(620 * k) :] = 0
-    dark = p[..., 1:].mean(-1, keepdims=True) * np.array([0.9, 1.0, 0.98])
-    return Image.fromarray((p + (dark - p) * red[..., None]).clip(0, 255).astype(np.uint8))
+    red = np.asarray(Image.fromarray((red * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) / 255
+    small = image.resize((256, 256)).filter(ImageFilter.MedianFilter(9))
+    around = np.asarray(small.resize(image.size, Image.BILINEAR)).astype(float)
+    return Image.fromarray((p + (around - p) * red[..., None]).clip(0, 255).astype(np.uint8))
 
 
 def dark_blades(image):
@@ -289,6 +291,10 @@ def av8_paint(image):
         # Under a marking, whichever of the two greys is common beside it.
         most = dark if part[~marks].mean() > 0.5 else light
         out[y0:y1, x0:x1] = np.where(marks[..., None], most, out[y0:y1, x0:x1])
+    # Formation lights at the wing tips, toned down.
+    for x0, y0, x1, y1 in ((28, 1060, 50, 1092), (678, 1060, 702, 1092)):
+        light_box = out[int(y0 * k) : int(y1 * k), int(x0 * k) : int(x1 * k)]
+        light_box[light_box.min(-1) > 190] = (150, 156, 150)
     # The sensor window in the nose.
     y0, y1, x0 = int(15 * k), int(98 * k), int(1084 * k)
     window = out[y0:y1, x0 : int(1116 * k)]
@@ -349,6 +355,9 @@ C130_CREDIT = "Emmanuel Baranger and others, C-130 for FlightGear, GPL (version 
 C130 = {
     "mesh": "Models/c130.ac",
     "animations": "Models/c130.xml",
+    # The long fillet in front of the fin, shaded as one curve.
+    "smooth": ["derive"],
+    "creases": [(["derive"], 70.0)],
     "skins": ["texture.png", "propeller.png"],
     "skin_files": ["Models/texture.png", "Models/Propellers/propeller.png"],
     "drop": ["HDRvitres", "cables"],
@@ -366,9 +375,13 @@ C130 = {
         (["tips?"], ((0.55, 0.45, 0.12), smeared(C130_PROPS, (-1, 0, 0), 4, 0.10, 0.50))),
     ],
     "added": [
-        r
-        for i, at in enumerate(C130_PROPS)
-        for r in (ring(f"blur{i}", at, (-1, 0, 0), 0.40, 1.94), ring(f"tips{i}", at, (-1, 0, 0), 1.94, 2.06))
+        *(
+            r
+            for i, at in enumerate(C130_PROPS)
+            for r in (ring(f"blur{i}", at, (-1, 0, 0), 0.40, 1.94), ring(f"tips{i}", at, (-1, 0, 0), 1.94, 2.06))
+        ),
+        # A dark cabin, or daylight shows through the windows on both sides.
+        lathe("cabin", (0.03, 0.03, 0.035), (-10.6, 0, -3.0), (1, 0, 0), [(0, 0.004), (0, 1.85), (12.4, 1.85), (12.4, 0.004)], 20),
     ],
     "glass_color": (0.10, 0.11, 0.12),
 }
@@ -434,6 +447,8 @@ AIRCRAFT = {
         "drop": [
             # The game hangs its own weapons on the stub wings.
             "Mesh69 Group7*", "Mesh70 Group8*",
+            # Its pylons: the game draws its own with the weapons.
+            "Mesh8[5679] Model*", "Mesh86 *",
             # The Longbow radar: this is an A model.
             "Mesh68 Group6*",
         ],
@@ -457,6 +472,8 @@ AIRCRAFT = {
         "tint": {
             (0.14, 0.14, 0.14): OLIVE,
             (0.0, 0.0, 0.0): (0.05, 0.05, 0.05),
+            # The sensor windows in the nose.
+            (0.498, 0.749, 1.0): (0.03, 0.045, 0.06),
             (1.0, 1.0, 1.0): (0.10, 0.10, 0.10),
             (0.78, 0.78, 0.78): (0.20, 0.21, 0.16),
             (0.8, 0.8, 0.8): (0.10, 0.10, 0.10),
@@ -478,13 +495,13 @@ AIRCRAFT = {
         "skins": ["Default.png"],
         "skin_files": ["Models/Liveries/Default.png"],
         "adjust": {0: av8_paint},
-        "drop": ["Antenna", "Seat"],
+        "drop": ["Antenna", "Seat", "Pylon?"],
         "extra": [("Models/pilot.ac", ["Pilot", "seat"], (-18.35, 0, -6.62))],
         "added": [av8_root(1), av8_root(-1)],
         "paint": [(["root*"], (0.31, 0.33, 0.35))],
         "moves": [
-            (["?FNozzle"], "turn", "nozzle", (-12.74, 0, -6.047), (0, 1, 0), [(0.0, 0.0), (120.0, math.radians(120))]),
-            (["?RNozzle"], "turn", "nozzle", (-10.763, 0, -6.129), (0, 1, 0), [(0.0, 0.0), (120.0, math.radians(120))]),
+            (["?FNozzle"], "turn", "nozzle", (-12.74, 0, -6.047), (0, 1, 0), [(0.0, math.radians(-90)), (120.0, math.radians(30))]),
+            (["?RNozzle"], "turn", "nozzle", (-10.763, 0, -6.129), (0, 1, 0), [(0.0, math.radians(-90)), (120.0, math.radians(30))]),
         ],
         # The source stands nose high, on compressed springs.
         "lift": [

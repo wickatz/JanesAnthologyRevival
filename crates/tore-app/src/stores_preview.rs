@@ -700,7 +700,7 @@ pub(crate) fn render(
     );
     let mut vertices = airframe.vertices(state, &camera, world, scenery);
     vertices.extend(crate::pylons::for_flown(
-        stores, state, airframe, art, scenery,
+        stores, state, airframe, art, &camera, scenery,
     ));
     gpu.sim.aircraft(device, queue, airframe, &vertices);
     let pixels = gpu.pixels(&camera, world, scenery)?;
@@ -1248,7 +1248,7 @@ fn cpu_render(
     scenery.set_origin(camera.position);
     let mut vertices = airframe.vertices(state, &camera, world, scenery);
     vertices.extend(crate::pylons::for_flown(
-        stores, state, airframe, art, scenery,
+        stores, state, airframe, art, &camera, scenery,
     ));
     let basis = Basis::new(f64::from(camera.yaw), f64::from(camera.pitch), 0.);
     let eye_relative = scenery.relative(camera.position);
@@ -1425,7 +1425,7 @@ fn audit(
                 &[empty],
                 [0.; 3],
                 [0.; 3],
-                Some(airframe),
+                Some(airframe.into()),
                 art,
                 &[[128; 3]; 256],
             );

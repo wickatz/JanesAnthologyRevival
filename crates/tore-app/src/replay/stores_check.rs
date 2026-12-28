@@ -163,6 +163,7 @@ fn check_load(
     }
     let track = StoreTrack::from_events(&events);
     // Reverse and forward seeks, including counts, fins, bars and pylons.
+    let camera = crate::camera::Camera::new();
     for tick in (0..expected.len()).rev().chain(0..expected.len()) {
         let replayed: Vec<_> = track
             .at(7, tick as u64)
@@ -171,8 +172,15 @@ fn check_load(
             .map(store_pose)
             .collect();
         if replayed != expected[tick]
-            || pylons::for_flown(&replayed, &state, &airframe, &art, &scenery)
-                != pylons::for_flown(&expected[tick], &state, &airframe, &live_art, &scenery)
+            || pylons::for_flown(&replayed, &state, &airframe, &art, &camera, &scenery)
+                != pylons::for_flown(
+                    &expected[tick],
+                    &state,
+                    &airframe,
+                    &live_art,
+                    &camera,
+                    &scenery,
+                )
         {
             return Err(format!("{} replay stores differ at {tick}", id.pt()).into());
         }

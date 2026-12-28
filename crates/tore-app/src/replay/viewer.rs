@@ -3797,6 +3797,7 @@ impl Viewer {
                 player,
                 &self.ownship,
                 &self.art,
+                camera,
                 &self.scenery,
             ),
             self.player != convert::NO_PLAYER && camera.hidden_target != Some(self.player),

@@ -73,6 +73,7 @@ const NEAR_SURFACE: f64 = tore_sim::combat::hardpoints::PYLON_DEPTH + 1.5;
 pub struct MountCache {
     undersides: Mutex<HashMap<[i64; 4], Option<f64>>>,
     edges: Mutex<HashMap<[i64; 4], Option<[f64; 3]>>>,
+    detailed: Mutex<HashMap<[i64; 4], Option<[f64; 2]>>>,
 }
 
 impl MountCache {
@@ -87,6 +88,20 @@ impl MountCache {
         }
         let found = find();
         if let Ok(mut m) = self.undersides.lock() {
+            m.insert(key, found);
+        }
+        found
+    }
+    pub fn detailed(
+        &self,
+        key: [i64; 4],
+        find: impl FnOnce() -> Option<[f64; 2]>,
+    ) -> Option<[f64; 2]> {
+        if let Some(found) = self.detailed.lock().ok().and_then(|m| m.get(&key).copied()) {
+            return found;
+        }
+        let found = find();
+        if let Ok(mut m) = self.detailed.lock() {
             m.insert(key, found);
         }
         found
@@ -203,19 +218,38 @@ pub struct Hung {
     pub pylon: PylonPlace,
 }
 
+/// The aircraft that stores hang from.
+#[derive(Clone, Copy)]
+pub struct Carrier<'a> {
+    pub airframe: &'a Airframe,
+    /// Drawn with its detailed model, whose wing the pylons then meet.
+    pub detailed: bool,
+}
+
+impl<'a> From<&'a Airframe> for Carrier<'a> {
+    fn from(airframe: &'a Airframe) -> Self {
+        Self {
+            airframe,
+            detailed: false,
+        }
+    }
+}
+
 /// The vertices of `stores`, hung under an aircraft at `position` (relative
 /// to the render origin) with `attitude` (yaw, pitch, bank), appended to
-/// `out`. `airframe` gives the surfaces the pylons meet; `palette` the
+/// `out`. `carrier` gives the surfaces the pylons meet; `palette` the
 /// shapes' colours.
 pub fn vertices<'a>(
     out: &mut Vec<f32>,
     stores: impl IntoIterator<Item = &'a StorePose>,
     position: Vector,
     [yaw, pitch, bank]: [f64; 3],
-    airframe: Option<&Airframe>,
+    carrier: Option<Carrier>,
     art: &CombatArt,
     palette: &[[u8; 3]; 256],
 ) {
+    let airframe = carrier.map(|c| c.airframe);
+    let moved = carrier.filter(|c| c.detailed).map(|c| c.airframe);
     let start = out.len();
     let basis = Basis::new(yaw, pitch, bank);
     let at = |offset: Vector| -> Vector {
@@ -235,6 +269,17 @@ pub fn vertices<'a>(
         let dims = dims(store, shape);
         let size = store.size();
         let places = hung(store);
+        // Under a detailed exterior the whole pylon moves to that model's own
+        // wing. A picture only: releases still start at the simulated point.
+        let outside = matches!(
+            store.rack.location(),
+            Location::Wing | Location::Separate | Location::Fuselage | Location::Centerline
+        );
+        let seat = |pylon: &PylonPlace| {
+            moved
+                .filter(|_| outside)
+                .map_or([0.; 3], |a| detailed_shift(a, pylon, &dims))
+        };
         // Each pylon once, with what it carries.
         let mut drawn: Vec<&PylonPlace> = Vec::new();
         for place in &places {
@@ -252,9 +297,10 @@ pub fn vertices<'a>(
                 && !drawn.contains(&&place.pylon)
             {
                 drawn.push(&place.pylon);
+                let shift = seat(&place.pylon);
                 hanger(
                     out,
-                    &at,
+                    &|p: Vector| at(std::array::from_fn(|i| p[i] + shift[i])),
                     airframe,
                     &place.pylon,
                     &dims,
@@ -264,7 +310,8 @@ pub fn vertices<'a>(
             }
         }
         for place in places.iter().filter(|p| p.held) {
-            let centre = at(place.centre);
+            let shift = seat(&place.pylon);
+            let centre = at(std::array::from_fn(|i| place.centre[i] + shift[i]));
             match (store.look, shape) {
                 (StoreLook::Store, Some(shape)) => mesh(out, shape, centre, &basis, palette),
                 (look, _) => body(
@@ -385,6 +432,32 @@ fn hanger_attachment(
         }
     }
     (middle, surface)
+}
+
+/// How far to move a pylon and its stores, feet right, up and forward, so that
+/// they hang from the detailed exterior as they do from the imported one.
+fn detailed_shift(airframe: &Airframe, pylon: &PylonPlace, dims: &Dims) -> Vector {
+    let p = pylon.point;
+    let lugs = p[1] + dims.top;
+    let desired = p[2] + dims.middle;
+    let (middle, surface) = hanger_attachment(airframe, p[0], desired, p[2], lugs);
+    // With nothing over it, a store hangs on a short rail.
+    let surface = surface
+        .filter(|h| h - lugs <= NEAR_SURFACE)
+        .unwrap_or(lugs + RAIL);
+    let near = 0.15 * dims.length;
+    let found = airframe.detailed_underside(p[0], middle, surface);
+    let Some([mut height, inboard]) = found else {
+        return [0.; 3];
+    };
+    // The lowest of the wing over the pylon, so nothing shows on top of it.
+    let x = (p[0].abs() - inboard).max(0.) * p[0].signum();
+    for forward in [middle - near, middle + near] {
+        if let Some([h, 0.]) = airframe.detailed_underside(x, forward, surface) {
+            height = height.min(h);
+        }
+    }
+    [x - p[0], height - surface, 0.]
 }
 
 /// What holds a pylon's `on` stores of `dims` up: the pylon slab from the
@@ -813,6 +886,7 @@ pub fn for_flown(
     state: &crate::flight::State,
     airframe: &Airframe,
     art: &CombatArt,
+    camera: &crate::camera::Camera,
     scenery: &crate::scenery::Scenery,
 ) -> Vec<f32> {
     let _frame_log = crate::frame_log::span(crate::frame_log::Phase::Aircraft);
@@ -823,7 +897,10 @@ pub fn for_flown(
             visible(stores, state.bay),
             scenery.relative(state.position),
             [state.yaw, state.pitch, state.bank],
-            Some(airframe),
+            Some(Carrier {
+                airframe,
+                detailed: airframe.shows_detail(state, camera, scenery),
+            }),
             art,
             &airframe.palette,
         );
@@ -992,7 +1069,7 @@ mod tests {
             &stores,
             [0.; 3],
             [0.; 3],
-            Some(airframe),
+            Some(airframe.into()),
             &art,
             &[[0; 3]; 256],
         );
@@ -1373,7 +1450,7 @@ mod tests {
             &stores,
             [0.; 3],
             [0.; 3],
-            Some(&airframe),
+            Some((&airframe).into()),
             &art,
             &palette,
         );

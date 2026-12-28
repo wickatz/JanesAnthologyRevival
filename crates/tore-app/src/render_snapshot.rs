@@ -178,7 +178,10 @@ fn target_vertices(
             crate::pylons::visible(&target.stores, pose.bay),
             scenery.relative(pose.position),
             [pose.yaw, pose.pitch, pose.bank],
-            Some(model),
+            Some(crate::pylons::Carrier {
+                airframe: model,
+                detailed: model.shows_detail(pose, camera, scenery),
+            }),
             art,
             &model.palette,
         );

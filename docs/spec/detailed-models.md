@@ -25,6 +25,12 @@ corners of the model's box, so culling and shadow bounds still see its extent.
 Imported faces stay in the stream with layer -12 while the spotting aid could
 outline the aircraft; every other pass collapses them.
 
+Stores hang from the model that is drawn. A pylon and its stores move, up to
+4 ft up or down, to the detailed model's underside over the station, and up to
+2.5 ft inboard when its wing is shorter than the imported one. This changes the
+picture only: a release still starts at the simulated station. Wingtip rails stay
+where they are, and a model must not carry pylons of its own.
+
 Skins are full color. The weather's palette effects are applied as the straight
 line through what they do to a dark and a light palette grey. Baked shade and an
 engine heat share come from the vertices. Paint marked for it gets panel seams,

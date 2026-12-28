@@ -471,6 +471,10 @@ def assemble(config, source, materials, meshes, animations):
     parts = {}
     if "choose" in config:
         meshes = [m for i, m in enumerate(meshes) if config["choose"](i, m)]
+    for mesh in meshes:
+        mesh.crease = next(
+            (c for k, c in config.get("creases", []) if match(mesh.names, k)), mesh.crease
+        )
     if "crease" in config:
         # Files without smooth shading: every edge flatter than this is round.
         for mesh in meshes:

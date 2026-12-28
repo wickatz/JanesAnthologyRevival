@@ -11,7 +11,15 @@ use std::{
 use tore_formats::{Pic, font::Font, shape::Shape};
 /// Feet from the camera beyond which an aircraft keeps its imported exterior:
 /// a fighter is then about five pixels tall (fitted).
+/// How far apart, in feet, the imported and the detailed wing may be for
+/// stores to follow the detailed one.
+const DETAILED_REACH: f32 = 4.;
 const DETAILED_RANGE: f64 = 12_000.;
+fn distance_squared(camera: &Camera, s: &crate::flight::State) -> f64 {
+    (0..3)
+        .map(|i| (camera.position[i] - s.position[i]).powi(2))
+        .sum()
+}
 /// Share of the view's height an aircraft fills when the spotting aid's outline
 /// has faded out (RIM_ZERO_FRACTION in spotting.wgsl).
 const OUTLINE_FRACTION: f64 = 0.10;
@@ -477,6 +485,38 @@ impl Airframe {
             })
         })
     }
+    /// Whether an intact aircraft here is drawn with its detailed model. The
+    /// stepped compatibility look keeps the imported exterior.
+    pub fn shows_detail(
+        &self,
+        s: &crate::flight::State,
+        camera: &Camera,
+        scenery: &Scenery,
+    ) -> bool {
+        self.detailed.is_some()
+            && scenery.smooth_weather
+            && s.damage_fraction < 1.
+            && distance_squared(camera, s) < DETAILED_RANGE * DETAILED_RANGE
+    }
+    /// The detailed model's underside near `height` over a point, all in feet
+    /// from the reference point, and how far inboard it was found (up to
+    /// 2.5 ft: its wing may be shorter than the imported one). `None` without
+    /// a detailed model or a surface.
+    pub fn detailed_underside(&self, right: f64, forward: f64, height: f64) -> Option<[f64; 2]> {
+        let model = self.detailed.as_ref()?;
+        let key = [right, forward, height, 0.].map(|v| (v * 100.).round() as i64);
+        self.mounts.detailed(key, || {
+            let scale = self.animation_scale();
+            (0..=10).find_map(|step| {
+                let inboard = f64::from(step) * 0.25;
+                let at = (right.abs() - inboard).max(0.) * right.signum();
+                let point = [at as f32 / scale, forward as f32 / scale];
+                model
+                    .underside(point, height as f32 / scale, DETAILED_REACH / scale)
+                    .map(|h| [f64::from(h * scale), inboard])
+            })
+        })
+    }
     /// The clean model's outermost edge inboard of a wingtip store at
     /// `right`, `up`, `forward` (feet), over `half_length` feet fore and aft
     /// of it: how far out it is and its lowest and highest point there, or
@@ -624,16 +664,11 @@ impl Airframe {
             self.animation_shape(s)
         };
         let mut faces = self.transformed_faces(shape, s, damaged.is_some());
-        let away: f64 = (0..3)
-            .map(|i| (camera.position[i] - s.position[i]).powi(2))
-            .sum();
-        // The stepped compatibility look keeps the imported exterior.
-        let detailed = self.detailed.as_ref().filter(|_| {
-            scenery.smooth_weather
-                && damaged.is_none()
-                && s.damage_fraction < 1.
-                && away < DETAILED_RANGE * DETAILED_RANGE
-        });
+        let away = distance_squared(camera, s);
+        let detailed = self
+            .detailed
+            .as_ref()
+            .filter(|_| damaged.is_none() && self.shows_detail(s, camera, scenery));
         // Too large on screen for the spotting aid to outline.
         let near = f64::from(self.visual_extent() * 1.7320508 * camera.zoom)
             > 2. * OUTLINE_FRACTION * away.sqrt();

@@ -363,6 +363,60 @@ impl Model {
         };
         Ok((model, skins))
     }
+    /// The height (source units) of the underside nearest `height`, no more
+    /// than `reach` away, over the point `right` and `forward`: where a pylon
+    /// meets this model. Wheels, rotors and whatever shows only sometimes do
+    /// not carry stores.
+    pub fn underside(&self, [right, forward]: [f32; 2], height: f32, reach: f32) -> Option<f32> {
+        let index = |i: u32| {
+            let at = i as usize * 4;
+            u32::from_le_bytes(std::array::from_fn(|b| self.indices[at + b]))
+        };
+        let point = |i: u32| -> [f32; 3] {
+            let at = index(i) as usize * VERTEX_BYTES;
+            std::array::from_fn(|k| {
+                f32::from_le_bytes(std::array::from_fn(|b| self.vertices[at + k * 4 + b]))
+            })
+        };
+        let carries = |part: &&Part| {
+            part.shown.is_empty()
+                && part.moves.iter().all(|m| {
+                    !matches!(
+                        m.channel,
+                        Channel::Gear | Channel::Rotor | Channel::TailRotor | Channel::Propeller
+                    )
+                })
+        };
+        let mut found: Option<f32> = None;
+        for part in self.parts.iter().filter(carries) {
+            for first in part.opaque.clone().step_by(3) {
+                let [a, b, c] = [point(first), point(first + 1), point(first + 2)];
+                // Twice the triangle's area seen from above; below zero when
+                // it faces down.
+                let cross = |p: [f32; 3], q: [f32; 3], x: f32, y: f32| {
+                    (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])
+                };
+                let area = cross(a, b, c[0], c[1]);
+                if area > -1e-4 {
+                    continue;
+                }
+                let share = [
+                    cross(b, c, right, forward) / area,
+                    cross(c, a, right, forward) / area,
+                    cross(a, b, right, forward) / area,
+                ];
+                if share.iter().any(|s| *s < 0.) {
+                    continue;
+                }
+                let at = share[0] * a[2] + share[1] * b[2] + share[2] * c[2];
+                let away = (at - height).abs();
+                if away <= reach && found.is_none_or(|f| away < (f - height).abs()) {
+                    found = Some(at);
+                }
+            }
+        }
+        found
+    }
     pub fn triangle_count(&self) -> usize {
         self.indices.len() / 12
     }
@@ -608,6 +662,35 @@ mod tests {
         assert_eq!(heading.value(&s), -std::f32::consts::FRAC_PI_4);
         assert_eq!(Channel::parse("gun-heading-3"), None);
         assert_eq!(Channel::parse("gun-elevation-"), None);
+    }
+    #[test]
+    fn undersides_are_found_near_a_height_and_face_down() {
+        let (mut model, _) = Model::parse(&bytes(HEADER)).unwrap();
+        // A wing's top at 5 and bottom at 4 over a belly at 0.
+        let mut vertices = Vec::new();
+        for (height, down) in [(5., false), (4., true), (0., true)] {
+            let mut corners = [[0., 0.], [10., 0.], [0., 10.]];
+            if down {
+                corners.swap(1, 2);
+            }
+            for [x, y] in corners {
+                let mut row = [0f32; VERTEX_BYTES / 4];
+                row[..3].copy_from_slice(&[x, y, height]);
+                vertices.extend(row.iter().flat_map(|v| v.to_le_bytes()));
+            }
+        }
+        model.vertices = vertices;
+        model.indices = (0..9u32).flat_map(u32::to_le_bytes).collect();
+        model.parts.truncate(1);
+        model.parts[0].opaque = 0..9;
+        model.parts[0].moves.clear();
+        model.parts[0].shown.clear();
+        assert_eq!(model.underside([2., 2.], 6., 3.), Some(4.));
+        assert_eq!(model.underside([2., 2.], 1., 3.), Some(0.));
+        assert_eq!(model.underside([2., 2.], 9., 3.), None);
+        assert_eq!(model.underside([8., 8.], 4., 3.), None);
+        model.parts[0].shown.push((Channel::Gear, 0.5..1.));
+        assert_eq!(model.underside([2., 2.], 4., 3.), None);
     }
     #[test]
     fn tables_hold_their_ends() {
