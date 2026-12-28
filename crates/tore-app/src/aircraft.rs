@@ -238,7 +238,7 @@ impl Airframe {
         }
         let damage_art = crate::damage_art::DamageArt::load(id, data, &mut atlas, &poses)?;
         // Devices such as the landing gear still come from the reviewed rig.
-        let detailed = if rig.is_some() {
+        let detailed = if rig.as_ref().is_some_and(|rig| rig.names_devices()) {
             crate::detailed_model::Model::load(id.stem(), &mut atlas, &palette)?
         } else {
             None

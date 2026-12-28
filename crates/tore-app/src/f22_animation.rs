@@ -151,6 +151,10 @@ impl Rig {
         shape.faces = prepared;
         Ok((Self { id, parts }, shape))
     }
+    /// A part drawn over a detailed exterior, which brings its own weapon bay.
+    pub fn device(&self, a: usize) -> bool {
+        self.parts.get(&a).is_some_and(|part| *part != Part::Bay)
+    }
     pub fn flame(&self, a: usize) -> bool {
         self.parts.get(&a) == Some(&Part::Flame)
     }

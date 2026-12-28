@@ -603,6 +603,13 @@ impl Rig {
     pub fn scale(&self) -> f32 {
         self.scale
     }
+    /// See `additional_animation::Rig::device`.
+    pub fn device(&self, address: usize) -> bool {
+        matches!(&self.specific, Some(SpecificRig::F22(rig)) if rig.device(address))
+    }
+    pub fn names_devices(&self) -> bool {
+        matches!(self.specific, Some(SpecificRig::F22(_)))
+    }
     pub fn flame(&self, address: usize) -> bool {
         if let Some(rig) = &self.specific {
             return match rig {

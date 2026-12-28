@@ -137,11 +137,11 @@ M.grid('body', up, flip=True)
 
 # ---- caret intakes ----------------------------------------------------------
 lip = [(2.6, 55.5, -8.2), (8.8, 55.5, -8.2), (9.7, 56.2, -7.7), (12.5, 58.2, -4.7),
-       (15.4, 60.4, -1.7), (17.6, 62.0, 1.0), (9.9, 57.6, 1.0)]
+       (15.4, 60.4, -1.7), (17.6, 62.0, 1.0), (9.2, 57.2, 2.8)]
 back = [(2.6, 50, -8.2), (8.8, 50, -8.2), side[0][1], side[0][2], side[0][3], side[0][4], (9.9, 50, 1.0)]
 M.grid('body', [lip[:6], back[:6]], flip=True)
 M.grid('body', [[lip[5], mix(lip[5], lip[6], .5), lip[6]],
-                [up[0][0], (14.0, 50, 2.3), (9.6, 50, 4.4)]], flip=True)
+                [up[0][0], (14.0, 50, 2.3), (9.0, 50, 5.2)]], flip=True, crease=60)
 ring = lip + [lip[0]]
 cx, cy, cz = 9.0, 57, -3.4
 inner = [(lerp(cx, p[0], .90), p[1] - .25, lerp(cz, p[2], .90)) for p in ring]
@@ -197,7 +197,7 @@ STT = [(17.5, -69.5), (20, -71.2), (47, -61.6)]
 def stab(x, t, sign):
     half = lerp(1.05, .22, (x - 17.5) / 29.5)
     return (x, lerp(interp(STL, x), interp(STT, x), t), .7 + sign * half * profile(t))
-panel('tail_*', [19.1, 20] + span(23, 47, 6), stab, lambda x: (0, 1))
+panel('tail_*', [18.7, 20] + span(23, 47, 6), stab, lambda x: (0, 1))
 
 def fin(h, t, sign):
     """h is 0 at the root and 1 at the tip; the fin leans out 27 degrees."""
@@ -211,7 +211,7 @@ levels = span(0, .80, 6)
 panel('body', levels, fin, lambda h: (0, rud(h) - .005), cut=(1,), view='fin')
 panel('body', [.80, .88, 1], fin, lambda h: (0, 1), view='fin')
 panel('body', [0, .07], fin, lambda h: (rud(h) - .005, 1), view='fin')
-panel('rudder_*', span(.08, .79, 5), fin, lambda h: (rud(h) + .005, 1), cut=(0,), view='fin')
+panel('rudder_*', span(.072, .798, 5), fin, lambda h: (rud(h) + .005, 1), cut=(0,), view='fin')
 
 # ---- tail booms and thrust-vectoring nozzles --------------------------------
 BOOM = [(-43, 13.0, 18.6, -2.8, 2.4), (-50, 13.5, 18.6, -1.6, 2.1), (-58, 14.6, 18.5, -.6, 1.7), (-64, 16.4, 18.3, .2, 1.1)]
@@ -249,10 +249,27 @@ M.grid('body', [[(x, -45, interp_top(x)) for x in AFT_X], [(x, -45, -2.7) for x 
 # ---- canopy, seat and pilot -------------------------------------------------
 CAN = [(84.5, .3, 6.5, 6.7), (81, 2.3, 6.2, 8.7), (76, 3.8, 6.2, 11.6), (70, 4.7, 6.5, 14.0), (64, 5.0, 6.9, 15.1),
        (58, 4.8, 7.6, 15.0), (52, 4.2, 8.6, 14.0), (46, 3.2, 9.6, 12.4), (41, 1.4, 9.9, 10.7)]
-rows = []
-for y, w, zb, zt in smooth(CAN, 3):
+def skin_height(x, y):
+    """The body's upper surface over a point, from the forebody and spine."""
+    best = -99.
+    for sheet in (rows_up, up):
+        for a, b in zip(sheet, sheet[1:]):
+            if b[0][1] <= y <= a[0][1]:
+                t = (a[0][1] - y) / (a[0][1] - b[0][1])
+                za, zb_ = (interp(sorted((p[0], p[2]) for p in r), x) for r in (a, b))
+                best = max(best, lerp(za, zb_, t))
+    return best
+rows, sill = [], []
+for y, w, _, zt in smooth(CAN, 6):
+    # The glass stands in a raised sill, so its edge is clean at any angle.
+    zb = min(skin_height(w, y) + .35, zt - .1)
+    sill.append([(w - .15, y, zb - 1.2), (w - .15, y, zb + .12), (w + .2, y, zb + .1),
+                 (w + .75, y, skin_height(w + .75, y) - .12)])
     rows.append([(w * math.cos(k / 8 * math.pi / 2) ** .85, y, zb + (zt - zb) * math.sin(k / 8 * math.pi / 2)) for k in range(9)])
 M.grid('canopy', rows, flip=True)
+M.grid('body', [list(reversed(r)) for r in sill], flip=True, view='edge', crease=50)
+for end, d in ((sill[0], 1), (sill[-1], -1)):
+    M.grid('body', [end, [(0, *p[1:]) for p in end]], out=(0, d, .5), view='edge')
 def ball(part, c, r, view):
     rr = [[(c[0] + r[0]*math.sin(a)*math.cos(b), c[1] + r[1]*math.sin(a)*math.sin(b), c[2] + r[2]*math.cos(a))
            for b in [math.pi * 2 * j / 10 for j in range(11)]] for a in [math.pi * i / 6 for i in range(7)]]
@@ -263,7 +280,7 @@ def box(part, a, b, view):
         M.quad(part, *[p[i] for i in q], view=view)
 box('body', (-1.9, 59.2, 7.5), (1.9, 60.8, 13.2), 'black')
 box('body', (-1.8, 60.8, 7.5), (1.8, 64.2, 10.3), 'suit')
-box('body', (-2.8, 73.5, 7.0), (2.8, 76.0, 9.4), 'black')
+box('body', (-2.2, 72.5, 7.0), (2.2, 75.0, 9.6), 'black')
 ball('body', (0, 62.2, 12.5), (1.05, 1.15, 1.2), 'helmet')
 
 # Joints: pivot, axis, then channel=radians pairs. The left side mirrors it.
@@ -272,8 +289,8 @@ def joint(name, pivot, axis, *drive):
     M.joints.append((name + '_l', (-pivot[0], pivot[1], pivot[2]), unit((axis[0], -axis[1], -axis[2])),
                      tuple((c, -v if c in ('aileron',) else v) for c, v in drive)))
 joint('flap', (30, -23.3, .5), (18, 3.8, -.6), ('flaps', .4))
-joint('aileron', (50, -22.5, -.1), (17, -3.4, -.5), ('aileron', .2))
-joint('tail', (18, -48, .7), (1, 0, 0), ('elevator', -.3), ('aileron', .1))
+joint('aileron', (50, -22.5, -.1), (17, -3.4, -.5), ('aileron', -.2))
+joint('tail', (18, -48, .7), (1, 0, 0), ('elevator', -.3), ('aileron', -.1))
 joint('nozzle', (7, -45, 0), (1, 0, 0), ('elevator', -.12))
 top, bottom = fin(.8, rud(.8), 1), fin(0, rud(0), 1)
 M.joints.append(('rudder_r', bottom, unit(sub(top, bottom)), (('rudder', .35),)))
@@ -286,7 +303,7 @@ joint('bay_in', (KEEL, 0, zb), (0, 1, 0), ('bay', 1.55))
 
 # ---- skin -------------------------------------------------------------------
 random.seed(22)       # the same skin every time
-LIGHT, DARK = (150, 150, 150), (112, 117, 124)  # near the game palette's greys
+LIGHT, DARK = (142, 142, 142), (106, 106, 106)  # near the game palette's greys
 px = [[LIGHT] * TW for _ in range(TH)]
 def put(c, r, rgb, a=1.):
     c, r = int(c), int(r)
@@ -321,13 +338,12 @@ for m in (1, -1):
     for x, y, rx, ry, t in ((36, -8, 15, 9, .7), (24, 20, 7, 14, .3), (52, -18, 7, 6, .4), (31, -52, 11, 7, .5), (11, -32, 9, 11, 0)):
         blob(TOP + m * x * S, row(y), rx * S, ry * S, m * t)
 blob(TOP, row(18), 9 * S, 17 * S)
-blob(TOP + 3 * S, row(94), 8 * S, 8 * S)
 for v in (RIGHT, LEFT):
-    for y, z, ry, rz in ((22, -3, 15, 6), (92, 0, 9, 7), (-25, 25, 7, 9), (-43, 10, 9, 7)):
+    for y, z, ry, rz in ((22, -3, 15, 6), (-25, 25, 7, 9), (-43, 10, 9, 7)):
         blob(v + z * S, row(y), rz * S, ry * S)
 
 # Lighter radar-absorbent edge bands, panel joints, bays and access doors.
-band = (166, 169, 172)
+band = (150, 150, 150)
 for off in range(0, 9):
     e = off / S
     plan([(18.5, 34.6 - e*1.5), (63, -10 - e*1.5)], a=.75, rgb=band)
@@ -337,8 +353,8 @@ plan([(18.5, 28), (59, -13), (59, -24)]); plan([(24, 22), (24, -24)]); plan([(42
 plan([(33, 12), (33, -22)], a=.3); plan([(18.6, 5), (46, -9)], a=.3); plan([(18.6, -10), (55, -17)], a=.3)
 plan([(17, -25.5), (24, -24.6), (42, -20.8), (59, -24.2)], a=.85)
 plan([(21, -44), (40, -58)], a=.35)
-for y in (108, 86, 48, 30, 8, -14, -30): saw(0, 9.5, y, 4, a=.5)
-for y in (40, 14, -4, -20): saw(9.5, 18.3, y, 3, a=.45)
+for y in (108, 30, -14): saw(0, 9.5, y, 3, 2, a=.35)
+for y in (30, -14): saw(9.5, 18.3, y, 3, 2, a=.35)
 plan([(9.5, 48), (9.7, 6), (10, -44)], a=.4); plan([(4.2, 40), (4.2, -43)], a=.3)
 plan([(3, 20), (7, 20), (7, 12), (3, 12), (3, 20)], (TOP,), a=.5)
 for x in (KEEL, MID, HINGE): plan([(x, BAY_FORE), (x, BAY_AFT)], (BOT,), a=.85)
@@ -392,8 +408,8 @@ def text(word, v, y, z, size, forward):
                         for q in range(int(size*S) + 1):
                             yy = y + forward * ((n * 6 + i) * size + p / S)
                             put(v + (z - j * size) * S - q, row(yy), (62, 66, 72), .85)
-text('AF', RIGHT, -40, 16, .75, 1); text('AF', LEFT, -31.5, 16, .75, -1)
-text('4022', RIGHT, -45.5, 8.5, .42, 1); text('4022', LEFT, -35.5, 8.5, .42, -1)
+text('AF', RIGHT, -33.6, 17, .75, 1); text('AF', LEFT, -25.3, 17, .75, -1)
+text('4022', RIGHT, -34.6, 9.5, .42, 1); text('4022', LEFT, -24.9, 9.5, .42, -1)
 
 # Solid material swatches in the unused right-hand columns.
 SWATCH = {'dark': (170, 172, 170), 'black': (22, 22, 24), 'duct': (58, 60, 64), 'edge': (150, 153, 156),

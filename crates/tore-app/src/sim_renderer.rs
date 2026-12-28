@@ -1653,8 +1653,9 @@ impl SimRenderer {
     }
     pub fn update_aircraft_vertices(&mut self, queue: &wgpu::Queue, vertices: &[f32]) {
         self.aircraft_visible = true;
-        assert!(vertices.len() * 4 <= 2 * 1024 * 1024);
         if let Some((_, buffer, count)) = &mut self.aircraft {
+            // The main view has already sized the buffer for this aircraft.
+            assert!(vertices.len() as u64 * 4 <= buffer.size());
             if !vertices.is_empty() {
                 write_floats(queue, buffer, 0, vertices);
             }
