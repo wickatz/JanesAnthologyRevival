@@ -498,6 +498,60 @@ def ah64_parts(index, mesh):
     return not (cockpit and (high - low).max() < 0.25)
 
 
+def blade(degrees, stretch=1.0, upright=False):
+    """One blade of a rotor, turned from the aft position it was drawn in;
+    `upright` stands the rotor on the fin's left side."""
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    turn = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
+    if upright:
+        turn = turn @ np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]])
+    return lambda p: (p * [stretch, 1, 1]) @ turn
+
+
+def hornet_wing(names, points):
+    """The game's wingtip missiles stay where its own, shorter wing ends."""
+    p = np.array(points, float)
+    if any(n.endswith(("Wing", "WingBit")) for n in names):
+        y = np.abs(p[:, 1])
+        p[:, 1] = np.where(y > 1.2, np.sign(p[:, 1]) * (1.2 + (y - 1.2) * 0.927), p[:, 1])
+    return p
+
+
+def starfighter_wing(names, points):
+    """The source's wing is a third of a metre short of the real one."""
+    p = np.array(points, float)
+    if names[0] in ("ailes", "aileronD", "aileronG", "slatD", "slatG", "voletD", "voletG", "trous"):
+        y = np.abs(p[:, 1])
+        p[:, 1] = np.where(y > 0.95, np.sign(p[:, 1]) * (0.95 + (y - 0.95) * 1.22), p[:, 1])
+    return p
+
+
+def strut(name, color, foot, head, chord, thick):
+    """A flat-sided leg from `foot` to `head`, `chord` long and `thick` wide."""
+    points = [
+        (end[0] + dx * chord / 2, end[1] + dy * thick / 2, end[2])
+        for end in (foot, head)
+        for dx, dy in ((-1, 0), (-0.5, 1), (0.6, 0.7), (1, 0), (0.6, -0.7), (-0.5, -1))
+    ]
+    return name, color, points, [(i, (i + 1) % 6, 6 + (i + 1) % 6, 6 + i) for i in range(6)]
+
+
+def navigator_glass(points):
+    """The windows in the chin alone, for the radar plane's closed nose."""
+    p = np.array(points, float)
+    p[p[:, 2] > -2.75] = (-20.5, 0, -3.5)
+    return p
+
+
+def darker(share):
+    return lambda image: image.convert("RGB").point(lambda v: int(v * share))
+
+
+HIND_ROTOR = (-2.407, 0, 1.302)
+HIND_TAIL = (7.795, -0.803, 1.534)
+MAINSTAY_DISH = (1.4, 0, 3.05)
+
+
 MAIN_ROTOR = (5.612, -0.128, 3.70)
 TAIL_ROTOR = (15.472, -0.93, 3.205)
 OLIVE = (0.27, 0.28, 0.21)
@@ -718,6 +772,142 @@ AIRCRAFT = {
         "glass_color": (0.16, 0.18, 0.18),
         "heat": {"Afterburner?": (7.5, 6.0, 1.0, 0.71, 0.07), "Turbine?": (7.0, 5.9, 1.0, 0.71, 0.07)},
         "panels": 0.3,
+    },
+    "f18": {
+        "stem": "f18",
+        "flame": ((7.86, 0.065, 0.49), (-60, -1.0, 5.5)),
+        "credit": [
+            "Mathias Froehlich, StuartC and FGUK, F-18D for FlightGear, paint by Gary Brown, "
+            "NO LICENCE STATED: do not distribute",
+            PILOT,
+        ],
+        "mesh": "Models/fa-18d.ac",
+        "animations": "Models/FA-18D_Hornet.xml",
+        "skins": ["fuselage.jpg", "wing-stab.jpg", "rudder.jpg"],
+        "skin_files": [f"Models/Liveries/VFMA224/{n}.jpg" for n in ("fuselage", "wing-stab", "rudder")],
+        "adjust": {0: darker(0.80), 1: darker(0.80), 2: darker(0.80)},
+        "fit": (102, -66, 58, -21),
+        "scale": 9.843,
+        "warp": hornet_wing,
+        "drop": [
+            "SingleSeat", "CenterlineCarrier", "?*CarrierInner", "?*CarrierOuter", "?*OuterWing_1",
+            "*LightOn", "*LightOff", "*Light2On", "*Light2Off",
+            "*TopDownside",
+        ],
+        "paint": [(["TUBE-PAR*"], (0.20, 0.20, 0.21))],
+        "tint": {(0.482353, 0.478431, 0.121569): (0.42, 0.44, 0.46)},
+        "added": [
+            lathe(
+                f"nozzle{y}", (0.19, 0.18, 0.18), (7.34, y, 0.065), (1, 0, 0),
+                [(0, 0.475), (0.22, 0.45), (0.54, 0.35), (0.54, 0.33), (0, 0.43)], 32,
+            )
+            for y in (-0.49, 0.49)
+        ],
+        "extra": [one_pilot(-7.10, -0.25), one_pilot(-5.55, -0.10)],
+        "smooth": ["nozzle*"],
+        "glass": ["CanopyGlas*"],
+        "glass_color": (0.16, 0.18, 0.18),
+        "heat": {"EndPipe": (7.3, 6.3, 1.0, 0.49, 0.065)},
+        "panels": 0.2,
+    },
+    "f104": {
+        "stem": "f104",
+        "flame": ((6.82, -0.50), (-61, 1.5)),
+        "credit": ["Emmanuel Baranger, F-104 for FlightGear, GPL (version 2 text supplied)", PILOT],
+        "mesh": "Models/nf104a.ac",
+        "animations": "Models/nf104a.xml",
+        "skins": ["texture.png"],
+        "skin_files": ["Models/texture.png"],
+        "fit": (92, -73, 36, -13),
+        "scale": 9.843,
+        # The rocket and fin of the NF-104 trainer, and the tanks on the tips.
+        "drop": ["HDR*", "fusee", "trousfusee", "direction", "tip-tanks", "probe", "lampe*"],
+        "warp": starfighter_wing,
+        "added": [
+            lathe("nozzle", (0.17, 0.16, 0.16), (5.95, 0, -0.50), (1, 0, 0), [(0, 0.385), (0.4, 0.37), (0.9, 0.325), (0.9, 0.305), (0, 0.36)], 32),
+        ],
+        "smooth": ["nozzle"],
+        "extra": [one_pilot(-6.78, -1.62)],
+        "glass": ["vitres", "canopytrans"],
+        "glass_color": (0.16, 0.18, 0.18),
+        "heat": {"turbine": (6.2, 5.7, 1.0, 0, -0.50), "protege": (6.3, 5.8, 0.8, 0, -0.50)},
+        "panels": 0.3,
+    },
+    "hind": {
+        "stem": "hind",
+        "credit": ["Emmanuel Baranger, Mi-24 for FlightGear, GPL (version 2 text supplied)", PILOT],
+        "mesh": "Models/mi24.ac",
+        "animations": "Models/mi24.xml",
+        "skins": ["texture.png", "mainrotor.png", "tailrotor.png"],
+        "skin_files": [
+            "Models/Liveries/2048x2048/Soviet.png",
+            "Models/Externals/MainRotor/mainrotor.png", "Models/Externals/TailRotor/tailrotor.png",
+        ],
+        "fit": (76, -132, 88, -30),
+        "scale": 9.843,
+        # The twin cannon of the later P.
+        "drop": ["HDR*", "gsh30*", "lampe*"],
+        "extra": [one_pilot(-10.0, -2.5), one_pilot(-8.80, -2.08)],
+        # The source paints a cat's eyes on the intake covers.
+        "paint": [(["cachesentrees"], (0.33, 0.27, 0.14))],
+        "copies": [
+            ("Models/Externals/MainRotor/mainrotor.ac", "main", ["rotor"], HIND_ROTOR),
+            *(
+                (
+                    "Models/Externals/MainRotor/blade.ac", f"main{i}",
+                    ["attache*", "bielle*", "blade?"], HIND_ROTOR, blade(72 * i, 1.18),
+                )
+                for i in range(5)
+            ),
+            ("Models/Externals/TailRotor/tailrotor.ac", "tail", ["*"], HIND_TAIL, blade(0, 1, True)),
+            *(
+                ("Models/Externals/TailRotor/blade.ac", f"tail{i}", ["blade"], HIND_TAIL, blade(120 * i, 1, True))
+                for i in range(3)
+            ),
+        ],
+        "moves": [
+            (["main/*", "main?/*"], "turn", "rotor-right", HIND_ROTOR, (-1, 0, 0), [(-1.0, -1.0), (1.0, 1.0)]),
+            (["main/*", "main?/*"], "turn", "rotor-forward", HIND_ROTOR, (0, 1, 0), [(-1.0, 1.0), (1.0, -1.0)]),
+            spun(["main/*", "main?/*"], "rotor", HIND_ROTOR, (0, 0, -1)),
+            spun(["tail/*", "tail?/*", "blur"], "tail-rotor", HIND_TAIL, (0, 1, 0)),
+        ],
+        "added": [ring("blur", HIND_TAIL, (0, 1, 0), 0.30, 1.75)],
+        "shows": [(["blur"], "power", 0.4, 9)],
+        "smears": [(["blur"], ((0.06, 0.06, 0.06), smeared([HIND_TAIL], (0, 1, 0), 3, 0.05, 0.30)))],
+        "smooth": ["main*", "tail/*", "tail?/*"],
+        "glass": ["vitre*"],
+        "glass_color": (0.12, 0.14, 0.14),
+        "panels": 0.3,
+    },
+    "il76": {
+        "stem": "il76",
+        "credit": ["Emmanuel Baranger, IL-76 for FlightGear, GPL (version 2 text supplied)"],
+        "mesh": "Models/il76.ac",
+        "animations": "Models/il76.xml",
+        "skins": ["texture.png"],
+        "skin_files": ["Models/Liveries/2048x2048/RuAF.png"],
+        "fit": (97, -129, 123, -25),
+        "scale": 4.921,
+        "drop": ["HDR*"],
+        # The game's is the radar plane made from the transport: its dish stands
+        # on two legs behind the wing.
+        "added": [
+            lathe(
+                "dish", (0.62, 0.64, 0.66), np.add(MAINSTAY_DISH, (0, 0, -0.95)), (0, 0, 1),
+                [(0, 0.01), (0, 2.2), (0.18, 3.6), (0.55, 4.75), (0.95, 5.1), (1.35, 4.75), (1.72, 3.6), (1.9, 2.2), (1.9, 0.01)],
+                64,
+            ),
+            *(
+                strut(f"leg{y}", (0.62, 0.64, 0.66), (1.6, y * 1.5, -1.6), (1.4, y * 0.9, 2.5), 2.0, 0.34)
+                for y in (-1, 1)
+            ),
+        ],
+        "copies": [("Models/il76.ac", "nose", ["vitres"], (0.02, 0, 0), navigator_glass)],
+        "paint": [(["nose/vitres"], (0.60, 0.63, 0.67))],
+        "moves": [spun(["dish"], "radar", MAINSTAY_DISH, (0, 0, 1))],
+        "glass": ["vitres"],
+        "glass_color": (0.05, 0.06, 0.07),
+        "panels": 0.25,
     },
     "f16": {
         "stem": "f16",

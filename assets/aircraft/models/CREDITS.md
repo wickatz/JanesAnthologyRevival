@@ -23,8 +23,12 @@ shading, pilots and paint corrections added.
 | f14 | F-14B | Richard Harrison, Enrique Laso, Flying Toaster and others | GPL as part of FGAddon, no text supplied |
 | f15 | F-15C | Richard Harrison; liveries Enrico Castaldi | GPL, no text supplied |
 | f16 | F-16C | Erik Hofman, J Maverick 16, Nikolai V. Chr., Richard Harrison and others | GPL, version 2 or later |
+| f18 | F-18D | Mathias Froehlich, StuartC (FGUK); liveries Gary Brown (github.com/SammySkycrafts/F-18D) | **none stated: private use only, do not distribute** |
 | f22 | F-22 | Fabrizio Fracaroli | GPL, version 2 text supplied |
+| f104 | NF-104A, without its rocket | Emmanuel Baranger | GPL, version 2 text supplied |
+| hind | Mi-24 | Emmanuel Baranger | GPL, version 2 text supplied |
+| il76 | IL-76, with a radar dish added here | Emmanuel Baranger | GPL, version 2 text supplied |
 
-The pilot in the A-4, A-7, AV-8B, F-4, F-14, F-15, F-16 and F-22 is from the A-10.
+The pilot in the A-4, A-7, AV-8B, F-4, F-14, F-15, F-16, F/A-18, F-22, F-104 and Mi-24 is from the A-10.
 Apart from the F-16, none of the FlightGear aircraft under version 2 states "or any
 later version" that we found: check that before distributing them with this GPL-3.0 program.

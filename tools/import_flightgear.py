@@ -450,13 +450,16 @@ def assemble(config, source, materials, meshes, animations):
                 meshes.append(mesh)
         materials += more
     # Such as four engines from one: file, name of the copy, object names, offset.
-    # A fifth entry scales the moved copy about that offset, aft, right and up.
+    # A fifth entry scales the moved copy about that offset, aft, right and up,
+    # or is a function that moves its points, such as one blade of a rotor.
     for name, copy, keep, offset, *size in config.get("copies", []):
         more, added = read_ac(source / name)
         for mesh in added:
             if match(mesh.names, keep):
                 mesh.names = [f"{copy}/{n}" for n in mesh.names]
-                if size:
+                if size and callable(size[0]):
+                    mesh.points = size[0](mesh.points)
+                elif size:
                     middle, factors, target = map(np.array, size[0])
                     mesh.points = (mesh.points - middle) * factors + target
                 mesh.points = mesh.points + np.array(offset)
