@@ -367,13 +367,32 @@ pub fn vertices<'a>(
                     continue;
                 }
                 let foot = place.pylon.point[1] + dims.top + FOOT;
+                let close = moved
+                    .and_then(|a| body_shift(a, &place.pylon, &dims, store.rack.location()))
+                    .is_some();
                 hanger(
                     out,
                     parts,
                     // Lowered stores keep their pylon's top in the wing.
                     &|p: Vector| {
-                        let low = if p[1] <= foot { drop } else { 0. };
-                        at([p[0] + shift[0], p[1] + shift[1] - low, p[2] + shift[2]])
+                        let low = match (p[1] <= foot, close) {
+                            (true, _) => drop,
+                            // Up into a rounder body than the imported one.
+                            (false, true) => -RAIL_IN,
+                            (false, false) => 0.,
+                        };
+                        // A short rail, so that neither end stands clear of it.
+                        let middle = place.pylon.point[2] + dims.middle;
+                        let along = if close {
+                            0.6 * (p[2] - middle)
+                        } else {
+                            p[2] - middle
+                        };
+                        at([
+                            p[0] + shift[0],
+                            p[1] + shift[1] - low,
+                            middle + along + shift[2],
+                        ])
                     },
                     airframe,
                     &place.pylon,
@@ -468,6 +487,8 @@ const TIP_TANK: [f64; 2] = tore_sim::combat::store_sizes::TIP_TANK;
 /// The middle of the detailed Mi-24's right wingtip launcher, at the bottom
 /// of its rails: feet right, up and forward.
 const HIND_LAUNCHER: Vector = [12.25, -6.51, -5.14];
+/// How far a body store's rail reaches into the detailed body, feet.
+const RAIL_IN: f64 = 0.35;
 /// How deep the shoe between those rails and the missiles is, feet.
 const HIND_SHOE: f64 = 0.1;
 /// How far its middle is ahead of the wingtip's, as on the imported F-104.
@@ -734,7 +755,12 @@ fn body_shift(
     let size = [dims.radius, gap.clamp(0.04, RAIL_DEPTH), 0.3 * dims.length];
     airframe
         .detailed_rest(axis, middle, size, level)
-        .map(|[right, up]| [right - axis[0], up - axis[1], 0.])
+        .map(|[right, up]| {
+            // The F-104's belly tank ends just ahead of the fin under its tail.
+            let tank = airframe.profile.id == AircraftId::F104 && dims.length > 12.5;
+            let along = if tank && level { 0.9 } else { 0. };
+            [right - axis[0], up - axis[1], along]
+        })
 }
 
 /// The place nearest `at` (right and up, feet) where a circle of `radius`
