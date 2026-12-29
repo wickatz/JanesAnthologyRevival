@@ -225,7 +225,7 @@ def red_star(d, x, y, r):
         d.polygon(points, fill=tone)
 
 
-def ghost_star(view, x, y, r, ink):
+def ghost_star(view, x, y, r, ink, paper):
     """The insignia as a grey outline, its bars across the aircraft."""
     d = ImageDraw.Draw(view)
     wide = max(2, int(r * 0.09))
@@ -236,7 +236,7 @@ def ghost_star(view, x, y, r, ink):
         k = r if i % 2 == 0 else r * 0.382
         a = math.pi + i * math.pi / 5
         points.append((x + k * math.cos(a), y + k * math.sin(a)))
-    d.polygon(points, fill=(150, 156, 160))
+    d.polygon(points, fill=paper)
 
 
 # ---------------------------------------------------------------------- X-31
@@ -596,39 +596,51 @@ class X32:
     """The game's X-32: the canard delta with a lift fan that the ASTOVL studies
     drew before the real aircraft of that number, so shaped after the original."""
 
-    ground, belly = -1.72, -0.80
-    nose_gear, main_gear = (3.0, 0.27, 0.0), (10.15, 1.36, 0.37, 0.98, -0.62)
-    pivot = 13.05
+    #: `skin`: the nose's underside, where its wheel folds in.
+    ground, belly, skin = -1.72, -0.80, -0.50
+    nose_gear, main_gear = (3.3, 0.27, 0.0), (10.25, 1.30, 0.37, 1.00, -0.42)
+    pivot = 13.50
     bay = (6.05, 9.75, 0.50)
 
     @staticmethod
     def wing(y):
-        return (y, 7.55 + (y - 1.4) * 0.955, 13.05 - (y - 1.4) * 0.17, 0.12 - (y - 1.4) * 0.05)
+        """Swept back in front and forward behind, to a short tip."""
+        return (y, 7.57 + (y - 1.55) * 0.962, 14.30 - (y - 1.12) * 0.495, -0.02 - (y - 1.4) * 0.025)
 
     @staticmethod
     def fin(z):
-        return (z, 10.55 + (z - 0.4) * 1.02, 13.05 + (z - 0.4) * 0.16, 0)
+        return (z, 10.95 + (z - 0.42) * 1.126, 13.55 - (z - 0.42) * 0.53, 0)
 
+    #: How far the fins lean out: right of the middle at a height.
+    lean = staticmethod(lambda z: 0.42 + (z - 0.42) * 0.91)
+
+    #: Flat, with sharp edges that the wings and foreplanes grow from.
     BODY = [
-        (4.6, 0, 0.70, -0.72, 0.56, 0.0, 2.4), (5.4, 0, 0.98, -0.78, 0.66, 0.02, 2.9), (6.0, 0, 1.18, -0.80, 0.70, 0.04, 3.4),
-        (7.0, 0, 1.25, -0.80, 0.74, 0.05, 3.6), (9.8, 0, 1.25, -0.80, 0.72, 0.05, 3.6), (11.2, 0, 1.18, -0.70, 0.62, 0.03, 3.4),
-        (12.2, 0, 1.02, -0.56, 0.50, 0.0, 3.4), (13.0, 0, 0.86, -0.42, 0.40, 0.0, 3.6),
+        (0.0, 0, 0.005, -0.105, -0.095, -0.10, 1.7), (0.5, 0, 0.20, -0.22, 0.07, -0.09, 1.6), (1.06, 0, 0.38, -0.31, 0.21, -0.07, 1.5),
+        (2.2, 0, 0.60, -0.43, 0.42, -0.04, 1.4), (3.0, 0, 0.78, -0.48, 0.55, -0.03, 1.3), (3.8, 0, 1.13, -0.50, 0.63, -0.02, 1.12),
+        (4.6, 0, 1.54, -0.52, 0.66, -0.02, 1.0), (6.0, 0, 1.53, -0.54, 0.68, -0.02, 1.0), (7.3, 0, 1.46, -0.54, 0.65, -0.02, 1.0),
+        (9.0, 0, 1.26, -0.50, 0.58, -0.02, 1.05), (11.0, 0, 1.00, -0.44, 0.48, -0.01, 1.2), (12.5, 0, 0.76, -0.38, 0.40, 0, 1.7),
+        (13.5, 0, 0.55, -0.33, 0.34, 0, 3.6),
+    ]
+    #: The box below it that carries the intakes, the bay and the engine.
+    KEEL = [
+        (5.0, 0, 0.98, -0.80, -0.02, -0.40, 7), (6.0, 0, 0.98, -0.80, -0.02, -0.40, 7), (9.8, 0, 0.90, -0.80, -0.02, -0.40, 7),
+        (11.2, 0, 0.76, -0.66, -0.02, -0.34, 6), (12.4, 0, 0.62, -0.48, -0.02, -0.26, 5), (13.3, 0, 0.50, -0.33, -0.02, -0.18, 4),
     ]
 
     def draw(self):
         canvas(-0.6, 15.6)
-        loft("nose", [
-            (0.0, 0, 0.005, -0.125, -0.115, -0.12, 1.6), (0.5, 0, 0.21, -0.26, 0.05, -0.11, 1.6), (1.3, 0, 0.43, -0.43, 0.24, -0.09, 1.6),
-            (2.2, 0, 0.61, -0.57, 0.40, -0.06, 1.65), (3.2, 0, 0.73, -0.67, 0.53, -0.02, 1.75), (4.2, 0, 0.80, -0.72, 0.60, 0.0, 1.9),
-            (5.2, 0, 0.84, -0.75, 0.64, 0.0, 2.2), (6.2, 0, 0.86, -0.77, 0.66, 0.0, 2.6),
-        ], blunt=True, step=0.09)
-        undercut = lambda p: p + np.outer(np.clip((p[:, 0] - 11.9) / 1.1, 0, 1) * np.minimum(p[:, 2], 0) * 1.1, [1, 0, 0])
-        part = lambda a, b: [tuple(kit.curve(self.BODY, x)) for x in np.linspace(a, b, max(2, round((b - a) / 0.25)))]
+        undercut = lambda p: p + np.outer(np.clip((p[:, 0] - 12.4) / 1.1, 0, 1) * np.minimum(p[:, 2], 0) * 1.2, [1, 0, 0])
+        part = lambda rows, a, b: [tuple(kit.curve(rows, x)) for x in np.linspace(a, b, max(2, round((b - a) / 0.25)))]
         first, last, wide = self.bay
-        loft("body", part(4.6, first), bend=undercut)
-        gap = math.acos((wide / 1.25) ** (3.6 / 2))
-        loft("body", part(first, last), arc=(-gap, math.pi + gap), count=64)
-        loft("body", part(last, 13.0), bend=undercut)
+        loft("body", part(self.BODY, 0, 6.0)[:1] + part(self.BODY, 0.02, first), count=80, step=0.09)
+        # Above the bay only the upper skin; below, the keel around its opening.
+        loft("body", part(self.BODY, first, last), arc=(0, math.pi), count=41)
+        loft("body", part(self.BODY, last, 13.5), count=80, bend=undercut)
+        gap = math.acos((wide / 0.95) ** (7 / 2))
+        loft("keel", part(self.KEEL, 5.0, first))
+        loft("keel", part(self.KEEL, first, last), arc=(-gap, math.pi + gap), count=64)
+        loft("keel", part(self.KEEL, last, 13.3), bend=undercut)
         # The weapon bay.
         z, roof, pale = self.belly + 0.01, -0.28, (0.62, 0.64, 0.64)
         for name, quad in (
@@ -642,22 +654,22 @@ class X32:
         for x in np.linspace(first + 0.45, last - 0.45, 7):
             kit.plate(f"bay-rib{x:.1f}", [(x, -wide, roof - 0.04), (x, wide, roof - 0.04), (x + 0.06, wide, roof - 0.04), (x + 0.06, -wide, roof - 0.04)], 0.08, texture=None, color=(0.54, 0.56, 0.56))
         loft("spine", [
-            (4.62, 0, 0.42, 0.3, 1.14, 0.58, 2.4), (4.86, 0, 0.45, 0.3, 1.13, 0.57, 5), (6.02, 0, 0.47, 0.3, 1.08, 0.54, 5), (7.0, 0, 0.46, 0.3, 1.04, 0.52, 2.6),
-            (9.2, 0, 0.44, 0.3, 0.90, 0.48, 2.2), (11.4, 0, 0.36, 0.2, 0.68, 0.40, 2.1), (12.9, 0, 0.26, 0.1, 0.42, 0.28, 2.0),
+            (4.62, 0, 0.42, 0.3, 1.14, 0.58, 2.4), (4.86, 0, 0.45, 0.3, 1.13, 0.57, 5), (6.02, 0, 0.47, 0.3, 1.08, 0.54, 5), (7.0, 0, 0.44, 0.3, 1.00, 0.52, 2.6),
+            (9.2, 0, 0.38, 0.3, 0.84, 0.48, 2.3), (11.4, 0, 0.33, 0.2, 0.66, 0.38, 2.3), (13.5, 0, 0.28, 0.05, 0.42, 0.26, 2.3),
         ])
         cockpit([
             (2.25, 0.27, 0.30, 0.42, 0.37, 2), (2.65, 0.385, 0.36, 0.80, 0.44, 2), (3.1, 0.435, 0.42, 1.06, 0.49, 2),
             (3.65, 0.45, 0.45, 1.22, 0.54, 2), (4.2, 0.44, 0.48, 1.22, 0.57, 2), (4.68, 0.42, 0.5, 1.15, 0.58, 2),
         ], 2.75, (4.0, 1.04))
         # The flat nozzle, which turns down through the notch under the tail.
-        kit.tube("nozzle-drum", (self.pivot, -0.78, 0), (self.pivot, 0.78, 0), 0.37, count=28, color=METAL)
+        kit.tube("nozzle-drum", (self.pivot, -0.50, 0), (self.pivot, 0.50, 0), 0.31, count=28, color=METAL)
         loft("nozzle", [
-            (13.0, 0, 0.80, -0.38, 0.38, 0, 5), (13.6, 0, 0.77, -0.36, 0.36, 0, 6), (14.05, 0, 0.73, -0.31, 0.31, 0, 7), (14.4, 0, 0.70, -0.24, 0.24, 0, 8),
+            (13.45, 0, 0.53, -0.32, 0.32, 0, 5), (13.8, 0, 0.51, -0.31, 0.31, 0, 6), (14.1, 0, 0.49, -0.28, 0.28, 0, 7), (14.4, 0, 0.47, -0.23, 0.23, 0, 8),
         ], texture=None, color=METAL)
-        inner = [np.array(kit.ring(x, w, -h, h, 0, 7, 48)) for x, w, h in ((14.4, 0.69, 0.235), (14.0, 0.67, 0.27), (13.3, 0.62, 0.27))]
-        kit.add("burner", np.concatenate([*inner, [(13.3, 0, 0)]]), kit.grid(3, 48) + [(96 + i, 96 + (i + 1) % 48, 144) for i in range(48)], texture=None, color=HOT)
+        inner = [np.array(kit.ring(x, w, -h, h, 0, 7, 48)) for x, w, h in ((14.4, 0.46, 0.225), (14.1, 0.44, 0.25), (13.6, 0.40, 0.25))]
+        kit.add("burner", np.concatenate([*inner, [(13.6, 0, 0)]]), kit.grid(3, 48) + [(96 + i, 96 + (i + 1) % 48, 144) for i in range(48)], texture=None, color=HOT)
         for s in (-1, 1):
-            kit.plate(f"nozzle-flap{s}", [(13.62, -0.66, s * 0.365), (13.62, 0.66, s * 0.365), (14.38, 0.62, s * 0.255), (14.38, -0.62, s * 0.255)][::s], 0.02, texture=None, color=(0.22, 0.21, 0.21))
+            kit.plate(f"nozzle-flap{s}", [(13.82, -0.42, s * 0.312), (13.82, 0.42, s * 0.312), (14.38, 0.40, s * 0.242), (14.38, -0.40, s * 0.242)][::s], 0.02, texture=None, color=(0.22, 0.21, 0.21))
         # The lift fan behind the cockpit, under one door that hinges aft.
         top = lambda x: 1.12 - (x - 5.0) * 0.045
         flat = lambda a, b, w, up: [(a, -w, top(a) + up), (a, w, top(a) + up), (b, w, top(b) + up), (b, -w, top(b) + up)]
@@ -668,131 +680,127 @@ class X32:
         kit.lathe("lift-pipe", (5.43, 0, -0.775), (0, 0, -1), [(0, 0.36), (0.012, 0.34), (0.0, 0.30), (0.0, 0.01)], count=28, color=(0.07, 0.07, 0.07))
         rows = lambda *ys: [self.wing(y) for y in ys]
         for side, label in ((-1, "l"), (1, "r")):
-            # Swept in both planes, so the lip is a slanted diamond.
-            rake = lambda p, side=side: p + np.outer(np.clip((6.6 - p[:, 0]) / 1.5, 0, 1) * ((np.abs(p[:, 1]) - 1.2) * 0.75 - (p[:, 2] + 0.15) * 0.55), [1, 0, 0])
-            tilt = lambda p, side=side: p + np.outer(p[:, 2] * 0.22 * side * np.clip((9.5 - p[:, 0]) / 3, 0, 1), [0, 1, 0])
+            # Under the edges of the body, the upper lip ahead of the lower.
+            rake = lambda p: p + np.outer(np.clip((5.6 - p[:, 0]) / 1.2, 0, 1) * ((p[:, 2] + 0.2) * -0.85 + (np.abs(p[:, 1]) - 0.5) * 0.35), [1, 0, 0])
             inlet = loft(f"side-{label}", [
-                (5.1, side * 1.20, 0.34, -0.66, 0.36, -0.15, 5), (6.4, side * 1.18, 0.40, -0.74, 0.44, -0.12, 5),
-                (8.5, side * 1.10, 0.46, -0.76, 0.50, -0.08, 4.5), (10.5, side * 1.00, 0.46, -0.66, 0.48, -0.02, 4), (12.95, side * 0.98, 0.32, -0.30, 0.32, 0, 3),
-            ], bend=lambda p: rake(tilt(p)))
-            mouth(f"inlet-{label}", inlet, 1.7, (0.36, 0.38, 0.40), thick=0.035)
+                (4.45, side * 0.52, 0.47, -0.80, -0.16, -0.46, 4), (5.2, side * 0.52, 0.47, -0.81, -0.10, -0.44, 5), (6.0, side * 0.50, 0.44, -0.78, -0.10, -0.42, 5),
+            ], bend=rake)
+            mouth(f"inlet-{label}", inlet, 1.3, (0.60, 0.48, 0.34), thick=0.03)
             slab = lambda name, *a, **more: kit.slab(f"{name}-{label}", *a, side=side, **more)
-            slab("wing", rows(0.95, 1.52), 0, 1, 0.55)
-            slab("droop", rows(1.54, 3.0, 4.85), 0, 0.10, 0.60)
-            slab("wing", rows(1.52, 2.6, 3.7, 4.85), 0.096, 0.80, 0.60)
-            slab("elevon-in", rows(1.54, 2.4, 3.18), 0.806, 1, 0.60)
-            slab("elevon-out", rows(3.21, 4.0, 4.83), 0.806, 1, 0.60)
-            slab("wing", rows(4.85, 4.98), 0, 1, 0.55)
-            slab("canard", [(1.22, 4.95, 6.75, 0.34), (2.0, 5.67, 6.72, 0.34), (2.85, 6.44, 6.68, 0.34)], 0, 1, 0.65)
-            # The boom that carries the fin beside the nozzle.
-            loft(f"boom-{label}", [
-                (10.6, side * 1.16, 0.10, 0.10, 0.36, 0.22, 2.4), (11.6, side * 1.18, 0.17, -0.02, 0.42, 0.20, 2.6),
-                (13.0, side * 1.16, 0.15, 0.04, 0.38, 0.20, 2.6), (13.65, side * 1.14, 0.03, 0.16, 0.24, 0.20, 2.2),
-            ], count=24)
-            lean = lambda p, side=side: p + np.outer(side * (1.18 + (p[:, 2] - 0.35) * 0.42), [0, 1, 0])
-            with placed(lean):
-                slab("fin", [self.fin(z) for z in (0.30, 0.62)], 0, 1, 0.65, upright=True)
-                slab("fin", [self.fin(z) for z in (0.62, 1.1, 1.62)], 0, 0.71, 0.65, upright=True)
-                slab("rudder", [self.fin(z) for z in (0.63, 1.1, 1.61)], 0.72, 1, 0.65, upright=True)
-                slab("fin", [self.fin(z) for z in (1.62, 1.95, 2.02)], 0, 1, 0.65, upright=True)
+            slab("wing", rows(0.95, 1.60), 0, 1, 0.42)
+            slab("droop", rows(1.62, 3.0, 4.85), 0, 0.09, 0.46)
+            slab("wing", rows(1.60, 2.6, 3.7, 4.85), 0.086, 0.83, 0.46)
+            slab("elevon-in", rows(1.62, 2.4, 3.18), 0.836, 1, 0.46)
+            slab("elevon-out", rows(3.21, 4.0, 4.83), 0.836, 1, 0.46)
+            slab("wing", rows(4.85, 5.00), 0, 1, 0.42)
+            slab("canard", [(1.30, 4.38, 7.20, 0.0), (2.0, 5.20, 6.78, 0.0), (2.80, 6.13, 6.30, 0.0)], 0, 1, 0.42)
+
+            out = self.lean
+            place = lambda p, side=side: p + np.outer(side * out(p[:, 2]), [0, 1, 0])
+            with placed(place):
+                slab("fin", [self.fin(z) for z in (0.30, 0.55)], 0, 1, 0.5, upright=True)
+                slab("fin", [self.fin(z) for z in (0.55, 1.0, 1.58)], 0, 0.80, 0.5, upright=True)
+                slab("rudder", [self.fin(z) for z in (0.56, 1.0, 1.57)], 0.81, 1, 0.5, upright=True)
+                slab("fin", [self.fin(z) for z in (1.58, 1.86, 1.93)], 0, 1, 0.5, upright=True)
             color = (0.75, 0.05, 0.04) if side < 0 else (0.04, 0.55, 0.15)
-            _, lead, _, z = self.wing(4.98)
-            kit.lathe(f"light-{label}", (lead + 0.4, side * 4.99, z), (0, side, 0), [(-0.03, 0.045), (0.02, 0.04), (0.04, 0.01)], count=12, color=color)
-            kit.plate(f"door-nose{side}", [(2.35, side * 0.19, -0.59), (3.6, side * 0.19, -0.67), (3.6, side * 0.01, -0.71), (2.35, side * 0.01, -0.63)][::side], 0.02)
-            kit.plate(f"door-main{side}", [(9.3, side * 1.36, -0.72), (10.75, side * 1.30, -0.66), (10.75, side * 0.78, -0.74), (9.3, side * 0.78, -0.80)][::side], 0.02)
+            _, lead, _, z = self.wing(5.00)
+            kit.lathe(f"light-{label}", (lead + 0.4, side * 5.01, z), (0, side, 0), [(-0.03, 0.045), (0.02, 0.04), (0.04, 0.01)], count=12, color=color)
+            kit.plate(f"door-nose{side}", [(2.65, side * 0.19, -0.44), (3.85, side * 0.19, -0.49), (3.85, side * 0.01, -0.52), (2.65, side * 0.01, -0.475)][::side], 0.02)
+            kit.plate(f"door-main{side}", [(9.4, side * 1.26, -0.30), (10.9, side * 1.10, -0.28), (10.9, side * 0.80, -0.46), (9.4, side * 0.86, -0.48)][::side], 0.02)
             kit.plate(f"door-lift{side}", [(4.98, side * 0.40, -0.80), (5.88, side * 0.40, -0.82), (5.88, side * 0.01, -0.825), (4.98, side * 0.01, -0.805)][::side], 0.02)
             kit.plate(f"door-bay{side}", [(first, side * wide, self.belly - 0.012), (last, side * wide, self.belly - 0.012), (last, side * 0.006, self.belly - 0.012), (first, side * 0.006, self.belly - 0.012)][::side], 0.025)
-        kit.plate("brake", [(9.1, -0.2, 0.865), (9.1, 0.2, 0.865), (10.3, 0.2, 0.755), (10.3, -0.2, 0.755)], 0.05)
+        kit.plate("brake", [(9.1, -0.18, 0.80), (9.1, 0.18, 0.80), (10.3, 0.18, 0.71), (10.3, -0.18, 0.71)], 0.05)
         # The gun's port over the right shoulder.
-        kit.lathe("gun", (4.95, 0.62, 0.50), (-1, 0, 0), [(0, 0.06), (0.25, 0.055), (0.26, 0.035), (0.05, 0.03), (0.05, 0.01)], count=18, color=(0.12, 0.12, 0.13))
+        kit.lathe("gun", (4.55, 0.66, 0.36), (-1, 0, 0), [(0, 0.06), (0.25, 0.055), (0.26, 0.035), (0.05, 0.03), (0.05, 0.01)], count=18, color=(0.12, 0.12, 0.13))
 
     def controls(self):
         pipe = [n for m in kit.meshes for n in m.names if n.startswith("nozzle")]
         out = [
             ([*pipe, "burner"], turn("nozzle", (self.pivot, 0, 0), (0, 1, 0), [(0, 0), (120, 120)])),
             (["lift-door"], turn("nozzle", (6.02, 0, 1.08), (0, 1, 0), [(0, 0), (8, 0), (45, 62)])),
-            (["brake"], turn("brake", (9.1, 0, 0.93), (0, 1, 0), [(0, 0), (1, -48)])),
+            (["brake"], turn("brake", (9.1, 0, 0.84), (0, 1, 0), [(0, 0), (1, -48)])),
         ]
         _, _, wide = self.bay
         for side, label in ((-1, "l"), (1, "r")):
             line = lambda share, a, b: hinged(self.wing, side, share, a, b)
             ends = []
-            for z in (0.63, 1.61):
+            for z in (0.56, 1.57):
                 _, lead, trail, _ = self.fin(z)
-                ends.append(np.array([lead + (trail - lead) * 0.72, side * (1.18 + (z - 0.35) * 0.42), z]))
+                ends.append(np.array([lead + (trail - lead) * 0.805, side * self.lean(z), z]))
             out.append(([f"rudder-{label}"], turn("rudder", ends[0], ends[1] - ends[0], full(22))))
-            for part, a, b in (("in", 1.54, 3.18), ("out", 3.21, 4.83)):
-                out += [([f"elevon-{part}-{label}"], turn(c, *line(0.806, a, b), full(16))) for c in ("elevator", "aileron")]
+            for part, a, b in (("in", 1.62, 3.18), ("out", 3.21, 4.83)):
+                out += [([f"elevon-{part}-{label}"], turn(c, *line(0.836, a, b), full(16))) for c in ("elevator", "aileron")]
             out += [
-                ([f"droop-{label}"], turn("flaps", *line(0.10, 1.54, 4.85), [(0, 0), (1, -22)])),
-                ([f"door-nose{side}"], turn("gear", (3, side * 0.19, -0.64), (1, 0, 0), [(0, 0), (0.35, side * 85), (1, side * 85)])),
-                ([f"door-main{side}"], turn("gear", (10, side * 1.34, -0.7), (1, 0, 0), [(0, 0), (0.35, side * 80), (1, side * 80)])),
+                ([f"droop-{label}"], turn("flaps", *line(0.09, 1.62, 4.85), [(0, 0), (1, -22)])),
+                ([f"door-nose{side}"], turn("gear", (3, side * 0.19, -0.46), (1, 0, 0), [(0, 0), (0.35, side * 85), (1, side * 85)])),
+                ([f"door-main{side}"], turn("gear", (10, side * 1.18, -0.29), (1, 0, 0), [(0, 0), (0.35, side * 80), (1, side * 80)])),
                 ([f"door-lift{side}"], turn("nozzle", (5.4, side * 0.40, -0.81), (1, 0, 0), [(0, 0), (8, 0), (45, side * 88)])),
                 ([f"door-bay{side}"], turn("bay", (8, side * wide, self.belly), (1, 0, 0), [(0, 0), (1, side * 95)])),
             ]
-        return out + gear_steps(self.nose_gear, self.main_gear, self.belly)
+        return out + gear_steps(self.nose_gear, self.main_gear, self.skin)
 
     def paint(self):
-        grey, dark, pale, ink = (128, 135, 141), (98, 105, 112), (150, 156, 160), (68, 73, 79)
-        ribs = (1.75, 2.2, 4.9, 6.0, 7.2, 8.4, 9.75, 10.9, 11.9)
+        sand, tan, tip, under, line, ink = (222, 186, 136), (204, 160, 104), (190, 132, 88), (70, 74, 84), (44, 46, 52), (112, 84, 56)
+        ribs = (1.35, 2.2, 4.8, 6.0, 7.2, 8.4, 9.75, 10.9, 12.0, 12.9)
 
-        def saw(at, x, low, high, tooth=0.16, step=0.22):
+        def saw(at, x0, y0, x1, y1, tooth=0.05, step=0.12):
             """A joint with the teeth of a radar shy door."""
-            count = max(1, round((high - low) / step))
-            return [at(x + (tooth if i % 2 else 0), low + (high - low) * i / count) for i in range(count + 1)]
+            a, b = np.array([x0, y0]), np.array([x1, y1])
+            count = max(2, round(float(np.linalg.norm(b - a)) / step))
+            across = np.array([a[1] - b[1], b[0] - a[0]]) / np.linalg.norm(b - a) * tooth
+            return [at(*(a + (b - a) * i / count + (across if i % 2 else 0))) for i in range(count + 1)]
 
         def scene(view, at, kind):
             d = ImageDraw.Draw(view)
             if kind in ("left", "right"):
-                blots(view, at, dark, [
-                    [(2.6, 1.6), (5.4, 1.6), (4.9, 0.25), (3.7, -0.05), (2.9, 0.3)], [(6.4, 1.5), (9.0, 1.5), (8.3, 0.1), (7.2, -0.25)],
-                    [(10.2, 0.8), (12.6, 0.8), (12.2, 1.5), (11.2, 1.4)], [(12.2, 1.7), (13.6, 1.5), (13.6, 2.3), (12.4, 2.3)],
+                blots(view, at, tan, [[(5.2, 1.2), (7.0, 1.2), (6.6, 0.25), (5.7, 0.1)], [(8.6, 0.9), (10.4, 0.9), (10.0, -0.3), (9.0, -0.5)], [(12.0, 1.9), (12.9, 1.9), (13.1, 1.2), (12.2, 1.1)]])
+                d = ImageDraw.Draw(view)
+                d.polygon([at(-0.6, 1), at(0.95, 1), at(1.06, -0.09), at(0.95, -1.2), at(-0.6, -1.2)], fill=tip)
+                lines = [[at(x, 0.8), at(x, -0.8)] for x in ribs]
+                lines += [[at(5.2, -0.62), at(12.4, -0.40)]]
+                lines += [box(at, *b) for b in ((1.7, -0.02, 0.4, 0.16), (6.9, -0.6, 0.55, 0.26), (8.6, -0.55, 0.5, 0.26))]
+                joints(view, lines, (120, 92, 62), 110)
+                e = lambda z: self.fin(z)[1] + (self.fin(z)[2] - self.fin(z)[1]) * 0.805
+                joints(view, [saw(at, e(0.56), 0.56, e(1.57), 1.57)], line, 200)
+            elif kind == "top":
+                blots(view, at, tan, [
+                    [(9.4, 2.3), (10.6, 1.6), (11.9, 2.0), (12.0, 3.0), (11.0, 3.3), (10.0, 3.1)], [(11.0, 4.0), (12.4, 3.7), (12.6, 5.2), (11.4, 5.2)],
+                    [(9.8, -3.9), (11.4, -4.3), (12.6, -3.7), (12.8, -2.4), (11.6, -2.0), (10.9, -2.9)], [(8.4, -2.2), (9.6, -2.6), (10.2, -1.6), (9.2, -1.2), (8.5, -1.5)],
+                    [(5.6, 1.5), (6.4, 2.6), (6.9, 1.9), (6.4, 1.2)], [(12.9, 1.0), (14.1, 1.0), (13.8, 2.0), (13.0, 2.0)],
                 ])
                 d = ImageDraw.Draw(view)
-                d.polygon([at(-0.6, 1), at(1.55, 1), at(1.75, -0.09), at(1.55, -1.2), at(-0.6, -1.2)], fill=pale)
-                lines = [[at(x, 0.8), at(x, -0.8)] for x in ribs]
-                lines += [[at(1.75, -0.09), at(5.2, 0.0)], [at(6.4, 0.42), at(12.9, 0.34)]]
-                lines += [box(at, *b) for b in ((2.0, 0.0, 0.4, 0.2), (3.6, -0.35, 0.5, 0.26), (6.9, -0.1, 0.55, 0.26), (8.6, 0.0, 0.5, 0.26), (10.1, -0.2, 0.5, 0.26))]
-                lines += [saw(at, 7.7, -0.6, 0.3), saw(at, 11.4, -0.4, 0.3), [at(11.6, 1.05), at(13.15, 1.08)], [at(12.35, 0.62), at(12.9, 1.62)]]
-                joints(view, lines)
-            else:
-                if kind == "top":
-                    blots(view, at, dark, [
-                        [(2.2, -1.2), (4.4, -1.2), (5.2, 0.2), (4.6, 1.2), (3.0, 1.0)], [(6.2, -1.6), (8.4, -2.0), (9.4, -0.4), (8.4, 0.9), (6.9, 0.3)],
-                        [(8.6, 1.5), (10.6, 1.0), (12.0, 2.4), (11.6, 3.7), (9.8, 3.2)], [(10.2, -1.2), (12.6, -0.7), (13.2, -2.2), (12.2, -3.3), (10.6, -2.6)],
-                        [(10.6, -3.8), (12.6, -4.0), (12.6, -5.2), (11.0, -5.2)], [(11.4, 4.2), (12.8, 4.2), (12.8, 5.2), (11.6, 5.2)], [(5.2, 1.6), (6.8, 1.7), (6.8, 3), (5.9, 3)],
-                    ])
-                    d = ImageDraw.Draw(view)
-                    d.rectangle((*at(2.25, -0.40), *at(4.66, 0.40)), fill=(38, 40, 42))
-                    d.polygon([at(1.4, -0.16), at(2.3, -0.28), at(2.3, 0.28), at(1.4, 0.16)], fill=(66, 70, 74))
-                d.polygon([at(-0.6, -1), at(1.55, -1), at(1.75, 0), at(1.55, 1), at(-0.6, 1)], fill=pale)
-                lines = [[at(x, -1.2), at(x, 1.2)] for x in ribs]
+                d.polygon([at(-0.6, -1), at(0.95, -1), at(1.06, 0), at(0.95, 1), at(-0.6, 1)], fill=tip)
+                d.rectangle((*at(2.25, -0.40), *at(4.66, 0.40)), fill=(38, 40, 42))
+                d.polygon([at(1.4, -0.14), at(2.3, -0.28), at(2.3, 0.28), at(1.4, 0.14)], fill=(56, 54, 52))
+                lines = [[at(x, -1.4), at(x, 1.4)] for x in ribs]
                 for s in (-1, 1):
                     edge = lambda y, k: at(self.wing(y)[1] + (self.wing(y)[2] - self.wing(y)[1]) * k, s * y)
-                    # Pale leading edges, as radar absorbing ones are.
-                    d.polygon([edge(1.72, 0), edge(5.0, 0), edge(5.0, 0.10), edge(1.72, 0.06)], fill=pale)
-                    lines += [[edge(1.5, k), edge(4.95, k)] for k in (0.10, 0.35, 0.58, 0.80)]
-                    lines += [[edge(y, 0.10), edge(y, 0.80)] for y in (2.1, 2.9, 3.7, 4.4)]
-                    lines += [[at(5.2, s * 0.62), at(12.8, s * 0.62)], [at(6.4, s * 1.0), at(12.8, s * 0.98)]]
-                    if kind == "bottom":
-                        lines += [saw(at, 9.26, min(s * 0.78, s * 1.36), max(s * 0.78, s * 1.36)), saw(at, 10.7, min(s * 0.78, s * 1.36), max(s * 0.78, s * 1.36))]
-                    else:
-                        lines += [saw(at, 6.25, min(s * 0.5, s * 1.1), max(s * 0.5, s * 1.1))]
-                joints(view, lines)
+                    lines += [[edge(1.6, k), edge(4.95, k)] for k in (0.09, 0.35, 0.60, 0.83)]
+                    lines += [[edge(y, 0.09), edge(y, 0.83)] for y in (2.1, 2.9, 3.7, 4.4)]
+                    lines += [saw(at, 6.25, s * 0.5, 6.25, s * 1.3, 0.14, 0.2), [at(4.9, s * 0.95), at(11.0, s * 0.75)]]
+                joints(view, lines, (120, 92, 62), 110)
+            else:
+                d.rectangle((*at(1.0, -9), *at(16, 9)), fill=under)
+                d.polygon([at(-0.6, -1), at(0.95, -1), at(1.06, 0), at(0.95, 1), at(-0.6, 1)], fill=tip)
+                lines = [[at(x, -1.4), at(x, 1.4)] for x in ribs]
+                for s in (-1, 1):
+                    edge = lambda y, k: (self.wing(y)[1] + (self.wing(y)[2] - self.wing(y)[1]) * k, s * y)
+                    lines += [saw(at, *edge(1.6, 0.83), *edge(4.85, 0.83)), saw(at, 9.4, s * 0.84, 10.9, s * 0.8), saw(at, 9.4, s * 0.84, 9.4, s * 1.26), saw(at, 10.9, s * 0.8, 10.9, s * 1.1)]
+                    lines += [saw(at, 5.95, s * 0.55, 9.85, s * 0.55), [at(5.2, s * 0.86), at(12.4, s * 0.6)]]
+                joints(view, lines, line, 210)
 
             def letters(view, at):
                 size = lambda m: int(m * kit.SCALE)
                 if kind in ("left", "right"):
-                    kit.stamp(view, "X-32", *at(12.15, 0.88), size(0.26), ink)
-                    kit.stamp(view, "AF 95 032", *at(12.1, 0.62), size(0.09), ink)
-                    kit.stamp(view, "NO STEP", *at(6.6, 0.20), size(0.06), ink)
+                    kit.stamp(view, "X-32", *at(12.0, 0.92), size(0.22), ink)
+                    kit.stamp(view, "NO STEP", *at(6.6, -0.35), size(0.06), ink)
                 elif kind == "top":
-                    ghost_star(view, *at(10.9, -3.0), size(0.30), ink)
+                    ghost_star(view, *at(11.0, -3.3), size(0.30), ink, sand)
                 else:
-                    ghost_star(view, *at(10.9, 3.0), size(0.30), ink)
+                    ghost_star(view, *at(11.0, 3.3), size(0.30), line, under)
             return letters
 
-        return pictures(grey, scene, 81)
+        return pictures(sand, scene, 81)
 
     config = {
         "stem": "ast",
@@ -801,7 +809,7 @@ class X32:
         "flame": ((14.4, 0.0), (-59, 0)),
         "heat": {"burner": (14.4, 13.4, 0.9, 0.0, 0.0), "nozzle": (14.42, 13.7, 0.35, 0.0, 0.0)},
         # Opposite to the elevons.
-        "moves": [(["canard-?"], "turn", "elevator", (6.0, 0, 0.34), (0, 1, 0), [(-1, -0.28), (1, 0.28)])],
+        "moves": [(["canard-?"], "turn", "elevator", (6.0, 0, 0.0), (0, 1, 0), [(-1, -0.28), (1, 0.28)])],
     }
 
 
@@ -1029,7 +1037,7 @@ def main():
     name, make = PLANES[args.aircraft]
     plane = make()
     plane.draw()
-    wheels(plane.nose_gear, plane.main_gear, plane.ground, plane.belly)
+    wheels(plane.nose_gear, plane.main_gear, plane.ground, getattr(plane, "skin", plane.belly))
     config = {
         "credit": [f"Jane's ATF revival, {name}, GPL-3.0", PILOT],
         "skins": ["side", "top", "bottom"],
