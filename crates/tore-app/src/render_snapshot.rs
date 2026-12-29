@@ -365,6 +365,7 @@ pub fn combat_geometry(
     let mut v = Vec::new();
     let mut contacts = Vec::new();
     let extent = ownship.visual_extent();
+    let parts = ownship.stores.as_deref();
     // Everything here is built relative to the render origin, in f64 until
     // the vertex is written.
     let local = |p: Vector| scenery.relative(p);
@@ -412,21 +413,44 @@ pub fn combat_geometry(
                 up: cross(p.direction, right),
                 forward: p.direction,
             };
-            crate::pylons::body(&mut v, &basis, local(p.position), body, [0.45; 3]);
+            let at = local(p.position);
+            let name = crate::pylons::round_part(body);
+            let dims = crate::pylons::Dims::body(body);
+            if !parts.is_some_and(|m| crate::pylons::detailed(&mut v, m, name, at, &basis, &dims)) {
+                crate::pylons::body(&mut v, &basis, at, body, [0.45; 3]);
+            }
         }
         if !p.gun
             && let Some(shape) = p.shape.as_ref().and_then(|name| art.shapes.get(name))
         {
             let right = unit([p.direction[2], 0., -p.direction[0]]);
-            mesh(
-                &mut v,
-                shape,
-                local(p.position),
+            let basis = Basis {
                 right,
-                cross(p.direction, right),
-                p.direction,
-                &ownship.palette,
-            );
+                up: cross(p.direction, right),
+                forward: p.direction,
+            };
+            let dims = crate::pylons::Dims::of(shape);
+            let name = p.shape.as_deref().unwrap_or_default();
+            // Fins that open after release are a part of their own.
+            let opened = format!("{name}:OPEN");
+            let at = local(p.position);
+            if parts.is_some_and(|m| {
+                [&opened, name]
+                    .into_iter()
+                    .any(|name| crate::pylons::detailed(&mut v, m, name, at, &basis, &dims))
+            }) {
+                // Drawn with its detailed part.
+            } else {
+                mesh(
+                    &mut v,
+                    shape,
+                    local(p.position),
+                    right,
+                    cross(p.direction, right),
+                    p.direction,
+                    &ownship.palette,
+                );
+            }
         }
         if p.gun && p.tracer {
             gun_tracer(

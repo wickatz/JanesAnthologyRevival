@@ -4,7 +4,7 @@
 //! ([`crate::detailed_model::placements`]); the mesh and its skins are uploaded
 //! once per aircraft type. See docs/spec/detailed-models.md.
 use crate::{
-    detailed_model::{Model, VERTEX_BYTES, placements},
+    detailed_model::{Model, PLACEMENT_LAYER, STORE_LAYER, VERTEX_BYTES, placements},
     gpu_setup::NamedSteps as _,
 };
 use std::{ops::Range, sync::Arc};
@@ -19,29 +19,68 @@ struct GpuModel {
     indices: wgpu::Buffer,
     skins: wgpu::BindGroup,
 }
-/// The placed parts of one aircraft batch.
-pub struct Batch {
+/// The placed parts of one aircraft batch: its exterior, then its stores.
+pub struct Batch([Option<Placed>; 2]);
+const LAYERS: [f32; 2] = [PLACEMENT_LAYER, STORE_LAYER];
+/// Room for this many parts before the buffer grows: ownship updates within a
+/// frame cannot grow it.
+const ROOM: usize = 256;
+/// The placed parts of one model.
+struct Placed {
     model: Arc<GpuModel>,
     instances: wgpu::Buffer,
     /// A part and its instances.
     draws: Vec<(usize, Range<u32>)>,
 }
 impl Batch {
-    pub fn of(&self, model: Option<&Arc<Model>>) -> bool {
-        model.is_some_and(|model| Arc::ptr_eq(&self.model.source, model))
+    pub fn of(&self, models: [Option<&Arc<Model>>; 2]) -> bool {
+        self.0
+            .iter()
+            .zip(models)
+            .all(|(own, model)| match (own, model) {
+                (Some(own), Some(model)) => Arc::ptr_eq(&own.model.source, model),
+                (own, model) => own.is_none() && model.is_none(),
+            })
     }
-    /// Another empty batch of the same model.
+    /// Another empty batch of the same models.
     pub fn sibling(&self, device: &wgpu::Device) -> Self {
-        Self {
-            model: Arc::clone(&self.model),
-            instances: instance_buffer(device, self.model.source.parts.len()),
-            draws: Vec::new(),
-        }
+        Self(
+            self.0
+                .each_ref()
+                .map(|own| own.as_ref().map(|own| Placed::new(device, &own.model))),
+        )
     }
     /// Take the placements from a batch's vertices. Without a device the
     /// instances must fit the buffer; extra ones are not drawn.
     pub fn update(&mut self, device: Option<&wgpu::Device>, queue: &wgpu::Queue, vertices: &[f32]) {
-        let mut placed: Vec<_> = placements(vertices).collect();
+        for (own, layer) in self.0.iter_mut().zip(LAYERS) {
+            if let Some(own) = own {
+                own.update(device, queue, vertices, layer);
+            }
+        }
+    }
+    fn draw(&self, pass: &mut wgpu::RenderPass<'_>, glass: bool, skins: bool) {
+        for own in self.0.iter().flatten() {
+            own.draw(pass, glass, skins);
+        }
+    }
+}
+impl Placed {
+    fn new(device: &wgpu::Device, model: &Arc<GpuModel>) -> Self {
+        Self {
+            model: Arc::clone(model),
+            instances: instance_buffer(device, model.source.parts.len().max(ROOM)),
+            draws: Vec::new(),
+        }
+    }
+    fn update(
+        &mut self,
+        device: Option<&wgpu::Device>,
+        queue: &wgpu::Queue,
+        vertices: &[f32],
+        layer: f32,
+    ) {
+        let mut placed: Vec<_> = placements(vertices, layer).collect();
         placed.sort_by_key(|p| p.part);
         let capacity = self.instances.size() as usize / (INSTANCE_FLOATS * 4);
         if placed.len() > capacity {
@@ -67,9 +106,13 @@ impl Batch {
         }
         crate::sim_renderer::write_floats(queue, &self.instances, 0, &data);
     }
-    fn draw(&self, pass: &mut wgpu::RenderPass<'_>, glass: bool) {
+    /// Shadow passes have no `skins`.
+    fn draw(&self, pass: &mut wgpu::RenderPass<'_>, glass: bool, skins: bool) {
         if self.draws.is_empty() {
             return;
+        }
+        if skins {
+            pass.set_bind_group(2, &self.model.skins, &[]);
         }
         pass.set_vertex_buffer(0, self.model.vertices.slice(..));
         pass.set_vertex_buffer(1, self.instances.slice(..));
@@ -327,30 +370,39 @@ impl Renderer {
             &[material, &lighting.layout, &self.layout],
         );
     }
-    /// An empty batch of a model, uploading it on first use. Models no batch
-    /// uses any more are freed.
+    /// An empty batch of an exterior and the stores model, or `None` without
+    /// either.
     pub fn batch(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        sources: [Option<&Arc<Model>>; 2],
+    ) -> Option<Batch> {
+        sources.iter().any(Option::is_some).then(|| {
+            Batch(sources.map(|source| {
+                source.map(|source| Placed::new(device, &self.model(device, queue, source)))
+            }))
+        })
+    }
+    /// A model on the graphics card, uploaded on first use. Models no batch
+    /// uses any more are freed.
+    fn model(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
         source: &Arc<Model>,
-    ) -> Batch {
+    ) -> Arc<GpuModel> {
         let known = self
             .models
             .iter()
             .find(|m| Arc::ptr_eq(&m.source, source))
             .cloned();
-        let model = known.unwrap_or_else(|| {
+        known.unwrap_or_else(|| {
             self.models.retain(|m| Arc::strong_count(m) > 1);
             let model = Arc::new(self.upload(device, queue, source));
             self.models.push(Arc::clone(&model));
             model
-        });
-        Batch {
-            instances: instance_buffer(device, source.parts.len()),
-            model,
-            draws: Vec::new(),
-        }
+        })
     }
     fn upload(&self, device: &wgpu::Device, queue: &wgpu::Queue, source: &Arc<Model>) -> GpuModel {
         let buffer = |label, contents: &[u8], usage| {
@@ -435,8 +487,7 @@ impl Renderer {
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, bind: &wgpu::BindGroup, batch: &Batch) {
         pass.set_pipeline(&self.world.opaque);
         pass.set_bind_group(0, bind, &[]);
-        pass.set_bind_group(2, &batch.model.skins, &[]);
-        batch.draw(pass, false);
+        batch.draw(pass, false, true);
     }
     /// Draws a batch's glass, after everything opaque.
     pub fn draw_glass(
@@ -452,8 +503,7 @@ impl Renderer {
         ] {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, bind, &[]);
-            pass.set_bind_group(2, &batch.model.skins, &[]);
-            batch.draw(pass, true);
+            batch.draw(pass, true, true);
         }
     }
     /// Casts batches into the shadow maps.
@@ -464,14 +514,18 @@ impl Renderer {
         bind: &wgpu::BindGroup,
         batches: &[&Batch],
     ) {
-        if batches.iter().all(|b| b.draws.is_empty()) {
+        if batches
+            .iter()
+            .flat_map(|b| b.0.iter().flatten())
+            .all(|own| own.draws.is_empty())
+        {
             return;
         }
         lighting.draw_more(encoder, |pass, cascade| {
             pass.set_pipeline(&self.shadow[cascade]);
             pass.set_bind_group(0, bind, &[]);
             for batch in batches {
-                batch.draw(pass, false);
+                batch.draw(pass, false, false);
             }
         });
     }

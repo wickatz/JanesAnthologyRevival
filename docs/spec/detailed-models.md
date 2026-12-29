@@ -81,3 +81,20 @@ indices, 512 parts, 8 skins.
 
 draws it with the game's own renderer over plain ground, without retail data, to
 `/tmp/a10.ppm`: yaw, pitch and distance in feet, then controls.
+
+## Weapons, tanks and pylons
+
+`stores.hdm` is one model for every aircraft, drawn by `tools/make_stores.py`.
+Its parts are named after the imported weapon shapes (`SIDEM.SH`), the pod
+records (`LAU61`, `LAU10`, `B8`, `B13`, `SUU16`) and `TANK`, `TIPTANK`,
+`PYLON`, `RACK` and `LAUNCHER`; a name with `:OPEN` is the shape after release.
+Its units are feet from the middle of the store's body. The last three are unit
+parts (half a unit either way right and forward, 0 to 1 up) that the game
+stretches between a store and the wing. They are placed on layer -13 of the
+vertex stream, where and at the size the simulation says
+([stores-on-pylons.md](stores-on-pylons.md)). A name the model lacks, or no
+model, leaves the imported or fitted shape.
+
+A fuel tank on a wingtip is the F-104's `TIPTANK`: it keeps its own size and
+closes on the detailed wingtip, as the imported F-104's own tanks do. It goes
+when the tank is dropped.

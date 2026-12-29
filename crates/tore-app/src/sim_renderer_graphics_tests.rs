@@ -235,6 +235,8 @@ pub(crate) fn model_preview(model: &str, views: &str) {
     let model = crate::detailed_model::Model::read_from(folder.as_ref(), stem, &s.palette)
         .unwrap()
         .unwrap();
+    let stores =
+        crate::detailed_model::Model::read_from(folder.as_ref(), "stores", &s.palette).unwrap();
     let mut module =
         tore_formats::weather::Module::parse(&tore_formats::weather::synthetic_module(1)).unwrap();
     module.base = std::array::from_fn(|i| [(i / 4) as u8; 3]);
@@ -265,12 +267,20 @@ pub(crate) fn model_preview(model: &str, views: &str) {
                 tore_world::test_support::profile()
             };
             let mut state = crate::flight::State::new(&profile, [0.; 3]).unwrap();
+            let mut placed: Vec<(&str, [f64; 4])> = Vec::new();
             (state.gear, state.flaps, state.brake) = (0., 0., 0.);
             state.engine = true;
             state.throttle = 0.;
             state.speed = 0.;
             for word in &words[4..] {
                 let (name, value) = word.split_once('=').unwrap();
+                // A part of the stores model: feet right, up and forward, and
+                // its size.
+                if let Some(part) = name.strip_prefix("store:") {
+                    let v: Vec<f64> = value.split(',').map(|v| v.parse().unwrap()).collect();
+                    placed.push((part, [v[0], v[1], v[2], v[3]]));
+                    continue;
+                }
                 let value: f64 = value.parse().unwrap();
                 match name {
                     "gear" => state.gear = value,
@@ -304,8 +314,29 @@ pub(crate) fn model_preview(model: &str, views: &str) {
                 [0., 0., third, height],
                 [0., third, 0., 0.],
             ];
-            model.place(&state, &root, &mut vertices);
-            let mut batch = renderer.models.batch(&device, &queue, &model);
+            // The stores model has only the parts a view names.
+            if stem != "stores" {
+                model.place(&state, &root, &mut vertices);
+            }
+            for (name, [right, up, forward, size]) in placed {
+                let size = size as f32;
+                let matrix = [
+                    [size, 0., 0., right as f32],
+                    [0., 0., size, height + up as f32],
+                    [0., size, 0., forward as f32],
+                ];
+                assert!(
+                    stores
+                        .as_ref()
+                        .unwrap()
+                        .place_part(name, &matrix, &mut vertices),
+                    "{name}"
+                );
+            }
+            let mut batch = renderer
+                .models
+                .batch(&device, &queue, [Some(&model), stores.as_ref()])
+                .unwrap();
             batch.update(Some(&device), &queue, &vertices);
             let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("Model preview placements"),

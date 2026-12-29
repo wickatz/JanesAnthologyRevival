@@ -37,6 +37,7 @@ shading, pilots and paint corrections added.
 | su25 | Su-25 | Petar Jedvaj, Stuart Cassie, Raptor, Gary Brown | GPL, version 3 |
 | su27, su35 | Su-27SK; canards and taller fins for the first Su-35 added here | yanes19 and the FGUK team (github.com/yanes19/SU-27SK) | GPL, version 2 text supplied |
 | v22 | V-22 | Emmanuel Baranger, Maik Justus, Detlef Faber, Oliver Thurau (github.com/SammySkycrafts/V22-Osprey) | GPL, version 2 text supplied |
+| stores | Weapons, tanks, pods, pylons and racks | This project, drawn with `tools/make_stores.py` | GPL-3.0 |
 
 The pilot in the A-4, A-7, AV-8B, F-4, F-14, F-15, F-16, F/A-18, F-22, F-104, Mi-24, V-22, Rafale, X-31, Yak-141, Su-25 and the MiGs is from the A-10.
 Apart from the F-16, none of the FlightGear aircraft under version 2 states "or any

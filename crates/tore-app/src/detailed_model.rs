@@ -17,6 +17,8 @@ pub const VERTEX_BYTES: usize = 40;
 /// The layer of a triangle that places a model part instead of being drawn.
 /// Its three vertices share one position, so every pass skips it.
 pub const PLACEMENT_LAYER: f32 = -11.;
+/// The same for a part of the shared stores model (weapons, tanks, pylons).
+pub const STORE_LAYER: f32 = -13.;
 /// The layer of imported geometry that only the spotting aid outlines while a
 /// detailed exterior is drawn in its place (terrain.wgsl collapses it).
 pub const OUTLINE_LAYER: f32 = -12.;
@@ -172,10 +174,13 @@ impl Move {
     }
 }
 pub struct Part {
+    name: String,
     pub opaque: Range<u32>,
     pub glass: Range<u32>,
     /// Outermost first.
     moves: Vec<Move>,
+    /// Its rearmost and foremost points.
+    ends: [[f32; 3]; 2],
     /// Drawn only while every control lies in its range.
     shown: Vec<(Channel, Range<f32>)>,
 }
@@ -219,6 +224,36 @@ impl Model {
             }
         }
         Ok(None)
+    }
+    /// The model of weapons, tanks and pylons every aircraft shares, read once.
+    /// Without one they keep their imported or fitted shapes.
+    pub fn stores(palette: &[[u8; 3]; 256]) -> Option<Arc<Self>> {
+        static STORES: std::sync::OnceLock<Option<Arc<Model>>> = std::sync::OnceLock::new();
+        STORES
+            .get_or_init(|| {
+                Self::load("stores", palette).unwrap_or_else(|error| {
+                    log::warn!("Detailed stores unavailable: {error}");
+                    None
+                })
+            })
+            .clone()
+    }
+    /// Add the placement of one part by name (the stores model's), its matrix
+    /// taking the part's units (right, forward, up) to the position the
+    /// batch's vertices use. False when the model has no such part.
+    pub fn place_part(&self, name: &str, matrix: &Matrix, out: &mut Vec<f32>) -> bool {
+        let Some(id) = self
+            .parts
+            .iter()
+            .position(|part| part.name.eq_ignore_ascii_case(name))
+        else {
+            return false;
+        };
+        // At both ends, so the batch keeps its true extent.
+        let [low, high] = self.parts[id].ends;
+        placement(out, STORE_LAYER, apply(matrix, high), id as f32, matrix, 0.);
+        placement(out, STORE_LAYER, apply(matrix, low), -1., matrix, 0.);
+        true
     }
     pub fn read_from(
         folder: &Path,
@@ -269,7 +304,7 @@ impl Model {
                 }
                 ["flame", shift @ ..] => flame = numbers(shift).ok_or_else(bad)?,
                 ["mesh", v, i] => (vertices, indices) = (v.parse()?, i.parse()?),
-                ["part", _name, a, b, c, d] if parts.len() < MAX_PARTS => {
+                ["part", name, a, b, c, d] if parts.len() < MAX_PARTS => {
                     let range = |from: &str, to: &str| -> AppResult<Range<u32>> {
                         let (from, to): (u32, u32) = (from.parse()?, to.parse()?);
                         if from > to
@@ -282,9 +317,11 @@ impl Model {
                         Ok(from..to)
                     };
                     parts.push(Part {
+                        name: (*name).to_string(),
                         opaque: range(a, b)?,
                         glass: range(c, d)?,
                         moves: Vec::new(),
+                        ends: [[0.; 3]; 2],
                         shown: Vec::new(),
                     });
                 }
@@ -368,6 +405,23 @@ impl Model {
                 high[i] = high[i].max(v[i]);
             }
         }
+        for part in &mut parts {
+            let (from, to) = (part.opaque.start as usize, part.opaque.end as usize);
+            let points = order.as_chunks::<4>().0[from..to].iter().map(|i| {
+                let at = u32::from_le_bytes(*i) as usize * VERTEX_BYTES;
+                std::array::from_fn::<f32, 3, _>(|k| {
+                    f32::from_le_bytes(std::array::from_fn(|b| mesh[at + k * 4 + b]))
+                })
+            });
+            for (i, p) in points.enumerate() {
+                if i == 0 || p[1] < part.ends[0][1] {
+                    part.ends[0] = p;
+                }
+                if i == 0 || p[1] > part.ends[1][1] {
+                    part.ends[1] = p;
+                }
+            }
+        }
         let model = Self {
             vertices: mesh.to_vec(),
             indices: order.to_vec(),
@@ -416,8 +470,8 @@ impl Model {
     }
     /// The right wingtip (source units) between two places fore and aft and no
     /// more than `reach` above or below `height`: how far out it is, and the
-    /// middle of its height there.
-    pub fn tip(&self, forward: [f32; 2], height: f32, reach: f32) -> Option<[f32; 2]> {
+    /// middle of its height and of its length there.
+    pub fn tip(&self, forward: [f32; 2], height: f32, reach: f32) -> Option<[f32; 3]> {
         let edges = || {
             self.carrying()
                 .flat_map(|[a, b, c]| [[a, b], [b, c], [c, a]])
@@ -433,16 +487,19 @@ impl Model {
                         return None;
                     }
                     (from <= to)
-                        .then(|| [from, to].map(|t| [0, 2].map(|k| a[k] + (b[k] - a[k]) * t)))
+                        .then(|| [from, to].map(|t| [0, 2, 1].map(|k| a[k] + (b[k] - a[k]) * t)))
                 })
                 .flatten()
                 .filter(|p| (p[1] - height).abs() <= reach)
         };
         let out = edges().map(|p| p[0]).reduce(f32::max)?;
-        let (low, high) = edges()
-            .filter(|p| p[0] > out - TIP_DEPTH)
-            .fold((f32::MAX, f32::MIN), |(l, h), p| (l.min(p[1]), h.max(p[1])));
-        Some([out, (low + high) / 2.])
+        let middle = |k: usize| {
+            let (low, high) = edges()
+                .filter(|p| p[0] > out - TIP_DEPTH)
+                .fold((f32::MAX, f32::MIN), |(l, h), p| (l.min(p[k]), h.max(p[k])));
+            (low + high) / 2.
+        };
+        Some([out, middle(1), middle(2)])
     }
     /// The height (source units) of the underside nearest `height`, no more
     /// than `reach` away, over the point `right` and `forward`: where a pylon
@@ -500,17 +557,7 @@ impl Model {
         let mut push = |id: f32, matrix: &Matrix| {
             let at = apply(root, self.corners[corner % 8]);
             corner += 1;
-            let mut free = [0.; 18];
-            free[..12].copy_from_slice(matrix.as_flattened());
-            free[12] = id;
-            free[13] = heat;
-            for values in free.chunks_exact(6) {
-                let mut vertex = [at[0], at[1], at[2], 0., 0., PLACEMENT_LAYER, 0., 0., 0., 0.];
-                for (slot, value) in FREE.into_iter().zip(values) {
-                    vertex[slot] = *value;
-                }
-                out.extend_from_slice(&vertex);
-            }
+            placement(out, PLACEMENT_LAYER, at, id, matrix, heat);
             corner
         };
         let mut placed = 0;
@@ -527,6 +574,21 @@ impl Model {
     }
 }
 
+/// One placement triangle, its corners all at `at`.
+fn placement(out: &mut Vec<f32>, layer: f32, at: [f32; 3], id: f32, matrix: &Matrix, heat: f32) {
+    let mut free = [0.; 18];
+    free[..12].copy_from_slice(matrix.as_flattened());
+    free[12] = id;
+    free[13] = heat;
+    for values in free.chunks_exact(6) {
+        let mut vertex = [at[0], at[1], at[2], 0., 0., layer, 0., 0., 0., 0.];
+        for (slot, value) in FREE.into_iter().zip(values) {
+            vertex[slot] = *value;
+        }
+        out.extend_from_slice(&vertex);
+    }
+}
+
 /// A model part to draw, read back from a placement triangle.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Placement {
@@ -534,11 +596,12 @@ pub struct Placement {
     pub matrix: Matrix,
     pub heat: f32,
 }
-/// The parts placed in a batch of ten-float vertices.
-pub fn placements(vertices: &[f32]) -> impl Iterator<Item = Placement> {
+/// The parts a batch of ten-float vertices places on one layer:
+/// [`PLACEMENT_LAYER`] or [`STORE_LAYER`].
+pub fn placements(vertices: &[f32], layer: f32) -> impl Iterator<Item = Placement> {
     vertices
         .chunks_exact(30)
-        .filter(|t| t[5] == PLACEMENT_LAYER)
+        .filter(move |t| t[5] == layer)
         .filter_map(|t| {
             let free: [f32; 18] = std::array::from_fn(|i| t[i / 6 * 10 + FREE[i % 6]]);
             (free[12] >= 0.).then(|| Placement {
@@ -690,7 +753,7 @@ mod tests {
         // The placements span the model's box.
         let high = out[30..].chunks_exact(10).map(|v| v[2]).fold(0., f32::max);
         assert_eq!(high, 2.);
-        let placed: Vec<_> = placements(&out).collect();
+        let placed: Vec<_> = placements(&out, PLACEMENT_LAYER).collect();
         assert_eq!(placed.len(), 2);
         assert_eq!((placed[0].part, placed[0].matrix), (0, root));
         // Two units of slide, then half a radian about the hinge.
@@ -700,7 +763,24 @@ mod tests {
         s.gear = 1.;
         out.clear();
         model.place(&s, &root, &mut out);
-        assert_eq!(placements(&out).count(), 1);
+        assert_eq!(placements(&out, PLACEMENT_LAYER).count(), 1);
+    }
+    #[test]
+    fn stores_are_placed_by_name_on_their_own_layer() {
+        let (model, _) = Model::parse(&bytes(HEADER)).unwrap();
+        let mut root = IDENTITY;
+        root[0][3] = 7.;
+        let mut out = Vec::new();
+        assert!(!model.place_part("tank", &root, &mut out) && out.is_empty());
+        assert!(model.place_part("FLAP", &root, &mut out));
+        // Its two ends hold the batch's extent; only one draws.
+        assert_eq!((out[0], out[1], out[30], out[31]), (7., 0., 7., -4.));
+        let placed: Vec<_> = placements(&out, STORE_LAYER).collect();
+        assert_eq!(
+            (placed.len(), placed[0].part, placed[0].matrix),
+            (1, 1, root)
+        );
+        assert_eq!(placements(&out, PLACEMENT_LAYER).count(), 0);
     }
     #[test]
     fn propellers_turn_with_the_engine_and_guns_follow_their_mounts() {
@@ -759,7 +839,7 @@ mod tests {
         assert_eq!(model.underside([2., 2.], 9., 3.), None);
         assert_eq!(model.underside([8., 8.], 4., 3.), None);
         // The tip between two places is the slanted edge at the nearer one.
-        assert_eq!(model.tip([2., 6.], 4.5, 1.), Some([8., 4.5]));
+        assert_eq!(model.tip([2., 6.], 4.5, 1.), Some([8., 4.5, 2.]));
         assert_eq!(model.tip([2., 6.], 20., 1.), None);
         model.parts[0].shown.push((Channel::Gear, 0.5..1.));
         assert_eq!(model.underside([2., 2.], 4., 3.), None);

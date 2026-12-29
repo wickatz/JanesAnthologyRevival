@@ -549,6 +549,20 @@ def hind_wingtip(side):
     return f"tip{side}", (0.20, 0.16, 0.07), points, faces + [f[::-1] for f in faces]
 
 
+def rocket_pod(side):
+    """The UB-32 pod under each stub wing, which the imported Mi-24 always carries."""
+    at = (-2.15, side * 2.72, -1.555)
+    shell = [(0.0, 0.10), (0.0, 0.17), (0.10, 0.215), (0.24, 0.24), (1.45, 0.24), (1.80, 0.17), (1.80, 0.02)]
+    yield lathe(f"pod{side}", (0.29, 0.33, 0.35), at, (1, 0, 0), shell, 24)
+    for k, (count, radius) in enumerate([(5, 0.06), (11, 0.125), (16, 0.195)]):
+        for i in range(count):
+            turn = 2 * math.pi * i / count
+            away = -0.004 if radius < 0.17 else 0.055
+            start = (at[0] + away, at[1] + radius * math.cos(turn), at[2] + radius * math.sin(turn))
+            yield lathe(f"tube{side}.{k}.{i}", (0.015, 0.015, 0.016), start, (1, 0, 0), [(0, 0.001), (0, 0.019)], 6)
+    yield lathe(f"front{side}", (0.10, 0.11, 0.12), (at[0], at[1], at[2]), (1, 0, 0), [(0, 0.001), (0, 0.11)], 24)
+
+
 def navigator_glass(points):
     """The windows in the chin alone, for the radar plane's closed nose."""
     p = np.array(points, float)
@@ -1042,8 +1056,8 @@ AIRCRAFT = {
         "fit": (76, -132, 88, -30),
         "scale": 9.843,
         # The twin cannon of the later P.
-        # Its pylons and missile rails too: the game draws its own with the weapons.
-        "drop": ["HDR*", "gsh30*", "lampe*", "supports", "supportslampes", "sousmissiles"],
+        # Its pylons, wingtip plates and missile rails stay, as on the imported one.
+        "drop": ["HDR*", "gsh30*", "lampe*", "supportslampes"],
         "extra": [one_pilot(-10.0, -2.5), one_pilot(-8.80, -2.08)],
         # The source paints a cat's eyes on the intake covers.
         "paint": [(["cachesentrees"], (0.33, 0.27, 0.14))],
@@ -1068,10 +1082,10 @@ AIRCRAFT = {
             spun(["main/*", "main?/*"], "rotor", HIND_ROTOR, (0, 0, -1)),
             spun(["tail/*", "tail?/*", "blur"], "tail-rotor", HIND_TAIL, (0, 1, 0)),
         ],
-        "added": [ring("blur", HIND_TAIL, (0, 1, 0), 0.30, 1.75), hind_wingtip(-1), hind_wingtip(1)],
+        "added": [ring("blur", HIND_TAIL, (0, 1, 0), 0.30, 1.75), hind_wingtip(-1), hind_wingtip(1), *rocket_pod(-1), *rocket_pod(1)],
         "shows": [(["blur"], "power", 0.4, 9)],
         "smears": [(["blur"], ((0.06, 0.06, 0.06), smeared([HIND_TAIL], (0, 1, 0), 3, 0.05, 0.30)))],
-        "smooth": ["main*", "tail/*", "tail?/*"],
+        "smooth": ["main*", "tail/*", "tail?/*", "pod*"],
         "glass": ["vitre*"],
         "glass_color": (0.12, 0.14, 0.14),
         "panels": 0.3,

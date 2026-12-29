@@ -40,6 +40,8 @@ pub struct Airframe {
     /// Optional detailed exterior, drawn in place of the imported one while the
     /// aircraft is intact (docs/spec/detailed-models.md).
     pub detailed: Option<Arc<crate::detailed_model::Model>>,
+    /// The shared detailed weapons, tanks and pylons, when installed.
+    pub stores: Option<Arc<crate::detailed_model::Model>>,
     pub palette: [[u8; 3]; 256],
     pub cockpit_pic: Pic,
     /// Instrument window frame named by the HUD, kept as cockpit palette
@@ -273,6 +275,7 @@ impl Airframe {
             atlas,
             damage_art,
             detailed,
+            stores: crate::detailed_model::Model::stores(&palette),
             palette,
             cockpit_pic: frame,
             panel,
@@ -519,12 +522,12 @@ impl Airframe {
     }
     /// The detailed model's right wingtip near `height`, over `half_length` feet
     /// fore and aft of `forward`: how far out it is and the middle of its
-    /// height, feet.
-    pub fn detailed_tip(&self, forward: f64, height: f64, half_length: f64) -> Option<[f64; 2]> {
+    /// height and of its length, feet.
+    pub fn detailed_tip(&self, forward: f64, height: f64, half_length: f64) -> Option<[f64; 3]> {
         let model = self.detailed.as_ref()?;
-        // An underside's key ends in 0.
-        let key = [0., forward, height, half_length.max(0.01)].map(|v| (v * 100.).round() as i64);
-        self.mounts.detailed(key, || {
+        // The imported model's edges have their distance out in this place.
+        let key = [-1., forward, height, half_length].map(|v| (v * 100.).round() as i64);
+        self.mounts.tip_edge(key, || {
             let scale = self.animation_scale();
             let ends = [forward - half_length, forward + half_length].map(|f| f as f32 / scale);
             model
@@ -990,6 +993,7 @@ impl Airframe {
             atlas: pic(16),
             damage_art,
             detailed: None,
+            stores: None,
             palette: std::array::from_fn(|i| [i as u8, 255 - i as u8, (i * 37 % 256) as u8]),
             cockpit_pic: pic(1),
             panel: pic(1),

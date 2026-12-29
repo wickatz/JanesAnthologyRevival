@@ -33,8 +33,10 @@
 //!   A pylon stays when its stores are gone.
 //!
 //! All geometry is solid colour in the aircraft vertex format, so it joins
-//! the batch of the aircraft it hangs from with no extra draw call.
-use crate::{aircraft::Airframe, render_snapshot::CombatArt};
+//! the batch of the aircraft it hangs from with no extra draw call. Where the
+//! detailed stores model is installed ([`Airframe::stores`]) the same places
+//! and sizes hold its parts instead (docs/spec/detailed-models.md).
+use crate::{aircraft::Airframe, detailed_model::Model, render_snapshot::CombatArt};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use tore_formats::shape::Shape;
@@ -67,6 +69,9 @@ const PYLON_WIDTH: f64 = 2. * tore_sim::combat::hardpoints::PYLON_HALF_WIDTH;
 /// sliver of sky shows at the joint. Retail wings are single faces, so a
 /// deeper sink would show through on top.
 const SINK: f64 = 0.02;
+/// How far a detailed pylon's foot reaches into the store under it, feet: it
+/// tilts with the wing where the store's lugs do not.
+const FOOT_IN: f64 = 0.06;
 /// A rack's bar's depth at the foot of its pylon, feet.
 const RACK_DEPTH: f64 = tore_sim::combat::hardpoints::RACK_DEPTH;
 /// The farthest sideways a wingtip store moves to a detailed model's tip, feet.
@@ -144,7 +149,7 @@ pub struct Dims {
 
 impl Dims {
     /// A fitted body centred on its origin.
-    const fn body([length, diameter]: [f64; 2]) -> Self {
+    pub(crate) const fn body([length, diameter]: [f64; 2]) -> Self {
         Self {
             length,
             diameter,
@@ -256,6 +261,7 @@ pub fn vertices<'a>(
     palette: &[[u8; 3]; 256],
 ) {
     let airframe = carrier.map(|c| c.airframe);
+    let parts = airframe.and_then(|a| a.stores.as_deref());
     let moved = carrier.filter(|c| c.detailed).map(|c| c.airframe);
     let start = out.len();
     let basis = Basis::new(yaw, pitch, bank);
@@ -273,7 +279,15 @@ pub fn vertices<'a>(
             .as_deref()
             .and_then(|name| art.shape(name))
             .filter(|_| store.look == StoreLook::Store);
-        let dims = dims(store, shape);
+        let mut dims = dims(store, shape);
+        // A tank on a wingtip is the F-104's slim one, whatever it holds.
+        let tip_tank = store.look == StoreLook::Tank
+            && store.rack.location() == Location::Wingtip
+            && parts.is_some()
+            && moved.is_some();
+        if tip_tank {
+            dims = Dims::body(TIP_TANK);
+        }
         let size = store.size();
         let places = hung(store);
         // Under a detailed exterior the whole pylon moves to that model's own
@@ -284,7 +298,7 @@ pub fn vertices<'a>(
         );
         let seat = |pylon: &PylonPlace| {
             if let (Some(a), Location::Wingtip) = (moved, store.rack.location()) {
-                return (detailed_tip_shift(a, pylon, &dims), 0.);
+                return (detailed_tip_shift(a, pylon, &dims, tip_tank), 0.);
             }
             moved
                 .filter(|_| outside)
@@ -297,7 +311,7 @@ pub fn vertices<'a>(
             if store.rack.location() == Location::Shoulder {
                 if !drawn.contains(&&place.pylon) {
                     drawn.push(&place.pylon);
-                    shoulder_rail(out, &at, airframe, &place.pylon, &dims, size);
+                    shoulder_rail(out, parts, &at, airframe, &place.pylon, &dims, size);
                 }
                 continue;
             }
@@ -311,6 +325,7 @@ pub fn vertices<'a>(
                 let foot = place.pylon.point[1] + dims.top + FOOT;
                 hanger(
                     out,
+                    parts,
                     // Lowered stores keep their pylon's top in the wing.
                     &|p: Vector| {
                         let low = if p[1] <= foot { drop } else { 0. };
@@ -328,6 +343,18 @@ pub fn vertices<'a>(
             let (shift, drop) = seat(&place.pylon);
             let c = place.centre;
             let centre = at([c[0] + shift[0], c[1] + shift[1] - drop, c[2] + shift[2]]);
+            let name = match store.look {
+                StoreLook::Store => store.shape.as_deref().filter(|_| shape.is_some()),
+                StoreLook::Tank if tip_tank => Some("TIPTANK"),
+                StoreLook::Tank => Some("TANK"),
+                StoreLook::Pod => Some(pod_part([dims.length, dims.diameter]).unwrap_or("LAU61")),
+            };
+            if parts
+                .zip(name)
+                .is_some_and(|(parts, name)| detailed(out, parts, name, centre, &basis, &dims))
+            {
+                continue;
+            }
             match (store.look, shape) {
                 (StoreLook::Store, Some(shape)) => mesh(out, shape, centre, &basis, palette),
                 (look, _) => body(
@@ -356,7 +383,7 @@ pub fn vertices<'a>(
 fn palette_lit(vertices: &mut [f32], palette: &[[u8; 3]; 256]) {
     let mut found: Vec<([u32; 3], f32)> = Vec::new();
     for v in vertices.chunks_exact_mut(10) {
-        if v[9] >= 0. {
+        if v[9] >= 0. || v[5] == crate::detailed_model::STORE_LAYER {
             continue;
         }
         let key = [v[6], v[7], v[8]].map(f32::to_bits);
@@ -387,6 +414,100 @@ fn nearest(palette: &[[u8; 3]; 256], color: [f32; 3]) -> usize {
                 .sum::<i32>()
         })
         .unwrap_or(1)
+}
+
+/// The length and diameter the stores model's `TANK` is drawn at.
+const TANK_PART: [f64; 2] = [13., 2.];
+
+/// The F-104's 170 US gallon wingtip tank, `TIPTANK`, length and diameter.
+const TIP_TANK: [f64; 2] = [16.7, 1.55];
+/// How far its middle is ahead of the wingtip's, as on the imported F-104.
+const TIP_TANK_AHEAD: f64 = 0.7;
+
+/// The stores model's part for a rocket or gun pod of `[length, diameter]`.
+fn pod_part(body: [f64; 2]) -> Option<&'static str> {
+    const PODS: [(&str, &str); 5] = [
+        ("LAU61", "LAU61.JT"),
+        ("LAU10", "LAU10.JT"),
+        ("B8", "B8.JT"),
+        ("B13", "B13.JT"),
+        ("SUU16", "SUU16.JT"),
+    ];
+    PODS.iter()
+        .find(|(_, record)| {
+            let own = tore_world::snapshot::pod_body(record);
+            (0..2).all(|i| (own[i] - body[i]).abs() < 1e-4)
+        })
+        .map(|(part, _)| *part)
+}
+
+/// The stores model's part for a jettisoned body: a pod's, or a tank.
+pub(crate) fn round_part(body: [f64; 2]) -> &'static str {
+    pod_part(body).unwrap_or("TANK")
+}
+
+/// A store as its part of the stores model, along `basis` with its origin at
+/// `centre`: true size, its body where the imported shape's is. False when the
+/// model has no such part.
+pub(crate) fn detailed(
+    out: &mut Vec<f32>,
+    parts: &Model,
+    name: &str,
+    centre: Vector,
+    basis: &Basis,
+    dims: &Dims,
+) -> bool {
+    // Tanks and pods come in several sizes; weapons are drawn at their own.
+    let own = match name {
+        "TANK" => TANK_PART,
+        "LAU61" => tore_world::snapshot::pod_body("LAU61.JT"),
+        _ => [dims.length, dims.diameter],
+    };
+    let along = dims.length / own[0];
+    let across = dims.diameter / own[1];
+    let up = dims.top - dims.radius;
+    let at: Vector =
+        std::array::from_fn(|i| centre[i] + basis.up[i] * up + basis.forward[i] * dims.middle);
+    let matrix = std::array::from_fn(|i| {
+        [
+            basis.right[i] * across,
+            basis.forward[i] * along,
+            basis.up[i] * across,
+            at[i],
+        ]
+        .map(|v| v as f32)
+    });
+    parts.place_part(name, &matrix, out)
+}
+
+/// A unit part (half a unit either way right and forward, from 0 up to 1)
+/// stretched between a `foot` and the back and front of its `top`, all in the
+/// aircraft frame, `width` across.
+fn stretched(
+    out: &mut Vec<f32>,
+    parts: Option<&Model>,
+    name: &str,
+    at: &impl Fn(Vector) -> Vector,
+    foot: Vector,
+    [back, front]: [Vector; 2],
+    width: f64,
+) -> bool {
+    let Some(parts) = parts else {
+        return false;
+    };
+    let origin = at(foot);
+    let side = at([foot[0] + width, foot[1], foot[2]]);
+    let [back, front] = [at(back), at(front)];
+    let matrix = std::array::from_fn(|i| {
+        [
+            side[i] - origin[i],
+            front[i] - back[i],
+            (front[i] + back[i]) / 2. - origin[i],
+            origin[i],
+        ]
+        .map(|v| v as f32)
+    });
+    parts.place_part(name, &matrix, out)
 }
 
 /// The size `store` draws at.
@@ -532,12 +653,26 @@ fn detailed_shift(
 }
 
 /// How far a wingtip store moves, feet right, up and forward, so that its body
-/// rests against the outside of the detailed model's own tip.
-fn detailed_tip_shift(airframe: &Airframe, pylon: &PylonPlace, dims: &Dims) -> Vector {
+/// rests against the outside of the detailed model's own tip. A `tank` closes on
+/// the whole tip, which it also follows fore and aft.
+fn detailed_tip_shift(airframe: &Airframe, pylon: &PylonPlace, dims: &Dims, tank: bool) -> Vector {
     let p = pylon.point;
+    if tank {
+        return airframe
+            .detailed_tip(p[2], p[1], dims.length / 2.)
+            .map(|[out, middle, along]| {
+                [
+                    (out + 0.9 * dims.radius) * p[0].signum() - p[0],
+                    middle - p[1],
+                    along + TIP_TANK_AHEAD - p[2],
+                ]
+            })
+            .filter(|shift| shift[0].abs() <= TIP_REACH && shift[2].abs() <= TIP_REACH)
+            .unwrap_or([0.; 3]);
+    }
     airframe
         .detailed_tip(p[2] + dims.middle, p[1], dims.length / 4.)
-        .map(|[out, middle]| {
+        .map(|[out, middle, _]| {
             [
                 (out + dims.radius) * p[0].signum() - p[0],
                 middle - (p[1] + dims.top - dims.radius),
@@ -553,8 +688,10 @@ fn detailed_tip_shift(airframe: &Airframe, pylon: &PylonPlace, dims: &Dims) -> V
 /// stores' lugs (or a rack's bar) into the model's underside, the small bar
 /// at its foot that two or more stores hang beside; or, with nothing above,
 /// a rail joining a wingtip beside it, or a short rail.
+#[allow(clippy::too_many_arguments)]
 fn hanger(
     out: &mut Vec<f32>,
+    parts: Option<&Model>,
     at: &impl Fn(Vector) -> Vector,
     airframe: Option<&Airframe>,
     pylon: &PylonPlace,
@@ -586,6 +723,8 @@ fn hanger(
         let centre = p[1] + dims.top - dims.radius.min(dims.top);
         block(
             out,
+            parts,
+            "RACK",
             at,
             [p[0], centre, middle],
             [2. * shoulder(size), RACK_DEPTH, long],
@@ -596,6 +735,8 @@ fn hanger(
     let Some(airframe) = airframe else {
         block(
             out,
+            parts,
+            "PYLON",
             at,
             [p[0], top_of_rack + RAIL / 2., middle],
             [PYLON_WIDTH, RAIL, length],
@@ -613,6 +754,7 @@ fn hanger(
             let half = PYLON_WIDTH / 2.;
             slab(
                 out,
+                parts,
                 at,
                 [p[0] - half, p[0] + half],
                 [back[0], front[0]],
@@ -634,6 +776,8 @@ fn hanger(
                     let top = high.max(lugs);
                     block(
                         out,
+                        parts,
+                        "LAUNCHER",
                         at,
                         [(inner + outer) / 2., (top + bottom) / 2., middle],
                         [(outer - inner).abs(), top - bottom, rail],
@@ -642,6 +786,8 @@ fn hanger(
                 }
                 _ => block(
                     out,
+                    parts,
+                    "PYLON",
                     at,
                     [p[0], top_of_rack + RAIL / 2., middle],
                     [PYLON_WIDTH, RAIL, length],
@@ -663,6 +809,7 @@ fn hanger(
 /// 2026-10-14).
 fn shoulder_rail(
     out: &mut Vec<f32>,
+    parts: Option<&Model>,
     at: &impl Fn(Vector) -> Vector,
     airframe: Option<&Airframe>,
     pylon: &PylonPlace,
@@ -675,6 +822,7 @@ fn shoulder_rail(
         let foot = p[1] - shoulder_rise(size);
         hanger(
             out,
+            parts,
             at,
             airframe,
             &PylonPlace {
@@ -688,6 +836,8 @@ fn shoulder_rail(
         let spread = tore_sim::combat::hardpoints::TWIN_SHOULDER_OUT;
         block(
             out,
+            parts,
+            "LAUNCHER",
             at,
             [p[0], p[1] + dims.top + ARM / 2., p[2] + dims.middle],
             [2. * spread, ARM, (0.6 * dims.length).clamp(3., 6.)],
@@ -700,6 +850,7 @@ fn shoulder_rail(
     let foot = p[1] - shoulder_rise(size);
     hanger(
         out,
+        parts,
         at,
         airframe,
         &PylonPlace {
@@ -714,6 +865,8 @@ fn shoulder_rail(
     let top = p[1] + dims.top;
     block(
         out,
+        parts,
+        "LAUNCHER",
         at,
         [(inner + p[0]) / 2., top + ARM / 2., p[2] + dims.middle],
         [(p[0] - inner).abs(), ARM, (0.6 * dims.length).clamp(3., 6.)],
@@ -772,14 +925,23 @@ fn along_surface(
 /// A pylon slab between `x` and `z` (right and forward, feet, aircraft
 /// frame), its flat bottom at `bottom` and each top corner at its own
 /// height ([left back, left front, right back, right front]), both windings.
+#[allow(clippy::too_many_arguments)]
 fn slab(
     out: &mut Vec<f32>,
+    parts: Option<&Model>,
     at: &impl Fn(Vector) -> Vector,
     x: [f64; 2],
     z: [f64; 2],
     bottom: f64,
     tops: [f64; 4],
 ) {
+    let middle = (x[0] + x[1]) / 2.;
+    let across = x[1] - x[0];
+    let foot = [middle, bottom - FOOT_IN, (z[0] + z[1]) / 2.];
+    let top = [0, 1].map(|j| [middle, tops[j], z[j]]);
+    if stretched(out, parts, "PYLON", at, foot, top, across) {
+        return;
+    }
     let low = |i: usize, j: usize| at([x[i], bottom, z[j]]);
     let high = |i: usize, j: usize| at([x[i], tops[i * 2 + j], z[j]]);
     let quads = [
@@ -840,13 +1002,22 @@ fn mesh(
 
 /// A box centred on `centre` (aircraft frame, feet) of `size` right, up and
 /// forward, both windings so either cull mode shows it.
+#[allow(clippy::too_many_arguments)]
 fn block(
     out: &mut Vec<f32>,
+    parts: Option<&Model>,
+    name: &str,
     at: &impl Fn(Vector) -> Vector,
     centre: Vector,
     size: Vector,
     color: [f32; 3],
 ) {
+    let [bottom, top] = [-0.5, 0.5].map(|k| centre[1] + k * size[1]);
+    let foot = [centre[0], bottom, centre[2]];
+    let ends = [-0.5, 0.5].map(|k| [centre[0], top, centre[2] + k * size[2]]);
+    if stretched(out, parts, name, at, foot, ends, size[0]) {
+        return;
+    }
     let corner = |sx: f64, sy: f64, sz: f64| {
         at([
             centre[0] + sx * size[0] / 2.,
@@ -1376,6 +1547,7 @@ mod tests {
         let mut vertices = Vec::new();
         hanger(
             &mut vertices,
+            None,
             &|p| p,
             Some(&airframe),
             &PylonPlace {

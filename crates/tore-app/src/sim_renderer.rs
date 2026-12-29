@@ -1524,14 +1524,10 @@ impl SimRenderer {
             vertices,
         );
         if let Some((_, _, _, models)) = &mut self.aircraft {
-            let current = models
-                .as_ref()
-                .is_some_and(|batch| batch.of(hornet.detailed.as_ref()));
+            let sources = [hornet.detailed.as_ref(), hornet.stores.as_ref()];
+            let current = models.as_ref().is_some_and(|batch| batch.of(sources));
             if !current {
-                *models = hornet
-                    .detailed
-                    .as_ref()
-                    .map(|model| self.models.batch(device, queue, model));
+                *models = self.models.batch(device, queue, sources);
             }
             if let Some(models) = models {
                 models.update(Some(device), queue, vertices);
