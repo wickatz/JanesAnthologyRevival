@@ -226,6 +226,7 @@ pub enum AircraftId {
     A10,
     B747,
     A310,
+    Su33,
 }
 impl AircraftId {
     /// Retail donor for an opinionated runtime variant.
@@ -239,7 +240,7 @@ impl AircraftId {
             self.pt()
         }
     }
-    pub const SELECTABLE: [Self; 37] = [
+    pub const SELECTABLE: [Self; 38] = [
         Self::F18,
         Self::Rafale,
         Self::F14,
@@ -277,6 +278,7 @@ impl AircraftId {
         Self::A10,
         Self::B747,
         Self::A310,
+        Self::Su33,
     ];
     /// Whether the AI can fly this aircraft in a mission (`opinionated`, agent
     /// decision 2026-10-08, revised 2026-10-12). Every selectable aircraft is
@@ -305,7 +307,7 @@ impl AircraftId {
         matches!(self, Self::Ah64 | Self::Mi24 | Self::Ch47)
     }
     /// Retail import identities. Runtime variants reuse these dependencies.
-    pub const ALL: [Self; 36] = [
+    pub const ALL: [Self; 37] = [
         Self::F18,
         Self::Rafale,
         Self::F14,
@@ -342,6 +344,7 @@ impl AircraftId {
         Self::A10,
         Self::B747,
         Self::A310,
+        Self::Su33,
     ];
     pub fn parse(name: &str) -> Result<Self> {
         match name.to_ascii_lowercase().as_str() {
@@ -382,8 +385,9 @@ impl AircraftId {
             "a10" | "a10.pt" => Ok(Self::A10),
             "b747" | "b747.pt" => Ok(Self::B747),
             "a310" | "a310.pt" => Ok(Self::A310),
+            "su33" | "su33.pt" => Ok(Self::Su33),
             _ => Err(invalid(
-                "supported aircraft: f18, rafale, f14, a4e, x31, mig29, su27, mig21, su25, mig23, su35, f22, f22n, faxx, c130, ac130, e3, il76, e2, av8, yak141, v22, ah64, mi24, ch47, mig17, f4b, f4j, f4e, f4g, a7, f15, f16c, f104, a10, b747, a310",
+                "supported aircraft: f18, rafale, f14, a4e, x31, mig29, su27, mig21, su25, mig23, su35, f22, f22n, faxx, c130, ac130, e3, il76, e2, av8, yak141, v22, ah64, mi24, ch47, mig17, f4b, f4j, f4e, f4g, a7, f15, f16c, f104, a10, b747, a310, su33",
             )),
         }
     }
@@ -425,6 +429,7 @@ impl AircraftId {
             Self::A10 => "A10.PT",
             Self::B747 => "B747.PT",
             Self::A310 => "A310.PT",
+            Self::Su33 => "SU33.PT",
         }
     }
     pub fn hud(self) -> &'static str {
@@ -465,6 +470,7 @@ impl AircraftId {
             Self::A10 => "F104_C.HUD",
             Self::B747 => "AC130.HUD",
             Self::A310 => "AC130.HUD",
+            Self::Su33 => "SU33CC.HUD",
         }
     }
     pub fn stem(self) -> &'static str {
@@ -505,6 +511,7 @@ impl AircraftId {
             Self::A10 => "A10",
             Self::B747 => "B747",
             Self::A310 => "A310",
+            Self::Su33 => "SU27C",
         }
     }
     pub fn cockpit_stem(self) -> &'static str {
@@ -541,6 +548,7 @@ impl AircraftId {
             Self::A10 => "F104",
             Self::B747 => "AC130",
             Self::A310 => "AC130",
+            Self::Su33 => "SU33",
             _ => self.stem(),
         }
     }
@@ -586,6 +594,7 @@ impl AircraftId {
             Self::A10 => "~F104H.PIC",
             Self::B747 => "~AC130H.PIC",
             Self::A310 => "~AC130H.PIC",
+            Self::Su33 => "~SU33H.PIC",
         }
     }
     /// Compact identity for lobby columns and server seat logs.
@@ -642,6 +651,7 @@ impl AircraftId {
             Self::A10 => "A-10 Thunderbolt",
             Self::B747 => "Boeing 747",
             Self::A310 => "Airbus 310",
+            Self::Su33 => "Su-33 Flanker-D",
         }
     }
     /// Exact reviewed short/long retail names, absent for the original loose fixtures.
@@ -682,6 +692,7 @@ impl AircraftId {
             Self::A10 => Some(("A-10", "A-10 Thunderbolt")),
             Self::B747 => Some(("B747", "Boeing 747")),
             Self::A310 => Some(("A310", "Airbus 310")),
+            Self::Su33 => Some(("Su-33", "Su-33 Flanker-D")),
             _ => None,
         }
     }
@@ -725,6 +736,7 @@ impl AircraftId {
             Self::A10 => Some("A10R.SEE"),
             Self::B747 => None,
             Self::A310 => None,
+            Self::Su33 => Some("SU27R.SEE"),
         }
     }
     /// Primary installed gun. Multi-gun identities expose every type in `guns`.
@@ -787,6 +799,7 @@ impl AircraftId {
             Self::A10 => &["GAU8.JT"],
             Self::B747 => &[],
             Self::A310 => &[],
+            Self::Su33 => &["GSH301.JT"],
         }
     }
     /// Reviewed optional left, centre and right cockpit overlays.
@@ -881,6 +894,7 @@ impl Aircraft {
             AircraftId::A10 => 660,
             AircraftId::B747 => 468,
             AircraftId::A310 => 468,
+            AircraftId::Su33 => 660,
             _ => 660,
         };
         if object["structType"].number()? != 5 || object["typeSize"].number()? != size {
@@ -1684,6 +1698,7 @@ mod profile_tests {
             (AircraftId::A10, "A-10", "A-10 Thunderbolt", 660),
             (AircraftId::B747, "B747", "Boeing 747", 468),
             (AircraftId::A310, "A310", "Airbus 310", 468),
+            (AircraftId::Su33, "Su-33", "Su-33 Flanker-D", 660),
         ] {
             let text = fixture()
                 .replace("F18.PT", id.pt())

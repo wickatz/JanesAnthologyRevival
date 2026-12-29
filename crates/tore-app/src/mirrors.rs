@@ -294,7 +294,7 @@ mod tests {
         };
         family(&[A4E, F4B, F4J, F4E, F4G]);
         family(&[Su27, Av8, F15]);
-        family(&[Mig29, Su25, Mig23, Mi24]);
+        family(&[Mig29, Su25, Mig23, Mi24, Su33]);
         family(&[F104, A10]);
         for id in [F18, F14, Rafale, Su35, A7, Yak141] {
             assert!(seeds(id).is_some(), "{id:?}");

@@ -184,6 +184,7 @@ pub fn mask(source: &Sprite, id: AircraftId) -> Vec<u8> {
         // The cockpit aliases above exhaust these identities.
         AircraftId::Av8
         | AircraftId::Mi24
+        | AircraftId::Su33
         | AircraftId::F4B
         | AircraftId::F4J
         | AircraftId::F4E

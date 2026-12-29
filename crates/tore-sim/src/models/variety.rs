@@ -51,6 +51,7 @@ impl VarietyFlightModel {
             A10 => ("A-10", "A10.SH"),
             B747 => ("B747", "B747.SH"),
             A310 => ("A310", "A310.SH"),
+            Su33 => ("Su-33", "SU27C.SH"),
             _ => return None,
         })
     }
@@ -94,6 +95,7 @@ impl VarietyFlightModel {
             A10 => 22. / 3.,
             B747 => 20.,
             A310 => 14.,
+            Su33 => 23. / 3.,
             _ => unreachable!("registered variety identity"),
         };
         let tuning = Tuning {

@@ -942,13 +942,13 @@ pub fn station_move(id: AircraftId, hardpoint: usize) -> Option<StationMove> {
         ),
         // The Flankers: the tunnel between the engines, the intake pylons,
         // the middle and outer underwing pylons (the wingtip rails stay).
-        (AircraftId::Su27 | AircraftId::Su35, 5) => at(
+        (AircraftId::Su27 | AircraftId::Su35 | AircraftId::Su33, 5) => at(
             Location::Centerline,
             0.,
             FLANKER_TUNNEL_FORWARD,
             Hang::Pallets,
         ),
-        (AircraftId::Su27 | AircraftId::Su35, 6) => at(
+        (AircraftId::Su27 | AircraftId::Su35 | AircraftId::Su33, 6) => at(
             Location::Fuselage,
             FLANKER_INTAKE[0],
             FLANKER_INTAKE[1],
@@ -959,7 +959,10 @@ pub fn station_move(id: AircraftId, hardpoint: usize) -> Option<StationMove> {
         // halfway to the outermost pylon (John 2026-10-14).
         (AircraftId::A10, 6) => at(Location::Wing, A10_WING[0], 0., Hang::AsRecorded),
         (AircraftId::A10, 7) => at(Location::Wing, A10_WING[1], 0., Hang::AsRecorded),
-        (AircraftId::Su27, 7) => at(Location::Wing, SU27_WING[0], SU27_WING[1], Hang::Separate),
+        // The Su-33's wing is the Su-27's, so it keeps that row (fitted).
+        (AircraftId::Su27 | AircraftId::Su33, 7) => {
+            at(Location::Wing, SU27_WING[0], SU27_WING[1], Hang::Separate)
+        }
         (AircraftId::Su35, 7) => at(Location::Wing, SU35_WING[0], SU35_WING[1], Hang::Separate),
         _ => None,
     }
