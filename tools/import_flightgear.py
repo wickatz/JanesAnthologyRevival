@@ -691,6 +691,13 @@ def write(config, parts, source, out):
         )
         for (p, n), part in zip(placed, parts)
     ]
+    # Wheel doors are seen closed for most of a flight: shade them that way.
+    closed = [posed(part, {}) for part in parts]
+    shut = np.concatenate([p[0] for p, part in zip(closed, parts) if not part[1]])
+    for i, part in enumerate(parts):
+        if not part[1] and any(s.channel == "gear" for s in part[0]):
+            p, n = closed[i]
+            dark[i] = visibility(p.reshape(-1, 3), n.reshape(-1, 3), shut, rng)
     vertices, indices, header = [], [], []
     count = 0
     for (steps, shown, data), open_sky in zip(parts, dark):

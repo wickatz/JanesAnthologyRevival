@@ -780,6 +780,8 @@ def fresco_paint(image, place, facing, used):
     warp = np.sin(1.7 * y + 0.9 * z) + 0.6 * np.sin(2.9 * x - 1.3 * y + 2)
     field = np.sin(2.1 * x + 1.1 * warp + 1.6 * z) + 0.8 * np.sin(2.6 * y - 1.4 * x + 0.8 * warp)
     fine = 0.35 * np.sin(9 * x + 4 * y + 3 * z) + 0.35 * np.sin(7 * y - 8 * z + 5 * x + 1)
+    # All green around the number, or the red is hard to read.
+    field -= 3 * np.clip((0.95 - np.abs(x - 1.75)) / 0.25, 0, 1)
     brown = np.clip((field + fine - 0.35) / 0.25, 0, 1)[..., None]
     top = np.array([78, 92, 52.0]) * (1 - brown) + np.array([104, 80, 56.0]) * brown
     # Pale blue below, with a soft edge low on the body.
@@ -800,7 +802,7 @@ def fresco_paint(image, place, facing, used):
     draw.polygon(points, fill=(228, 196, 44, 255))
     number = Image.new("RGBA", (2 * side, side), (0, 0, 0, 0))
     font = ImageFont.load_default(430)
-    ImageDraw.Draw(number).text((512, 256), "2047", font=font, fill=(186, 34, 30, 255), anchor="mm")
+    ImageDraw.Draw(number).text((512, 256), "2047", font=font, fill=(206, 34, 28, 255), anchor="mm", stroke_width=14, stroke_fill=(226, 206, 150, 255))
 
     up, right = facing[..., 2], facing[..., 1]
     for s in (-1, 1):
@@ -1097,7 +1099,7 @@ AIRCRAFT = {
     },
     "mig17": {
         "stem": "m17",
-        "flame": ((9.40, 0.09), (-43, -0.5)),
+        "flame": ((9.12, 0.0), (-43, -0.5)),
         "credit": ["Lee Elliott, Victor Slavutinskiy, MiG-15bis for FlightGear, GPL (version 2 text supplied), reshaped into a MiG-17F", PILOT],
         "mesh": "Models/MiG-15bis.ac",
         "animations": "Models/MiG-15bis.xml",
@@ -1152,7 +1154,12 @@ AIRCRAFT = {
         "skin_files": ["Models/Liveries/USSR.png"],
         "fit": (77, -67, 41.5, -18),
         "scale": 9.843,
-        "drop": ["pylons", "canopyFrontInside", "canopyInside", "gear-box"],
+        "drop": ["pylons", "canopyFrontInside", "canopyInside", "gear-box", "lamp"],
+        # Springs as they stand on level ground, all three wheels touching.
+        "lift": [
+            (["front_strut", "frontd_strut", "nose_wheel"], "gear", -0.16),
+            (["left_wheel", "right_wheel", "leftd_strut", "rightd_strut", "*_scissor"], "gear", 0.10),
+        ],
         "extra": [one_pilot(-6.72, -0.46)],
         "controls": [(r"fdm/jsbsim/fcs/speedbrake-.*-pos-norm", "brake")],
         "glass": ["canopyGlass", "canopyFrontGlass"],
@@ -1175,6 +1182,10 @@ AIRCRAFT = {
         "scale": 4.921,
         # What only the later MLD carries.
         "drop": ["leadingEdge", "vortexGenerator", "cfd", "glass1I", "glass2I"],
+        "lift": [
+            (["noseGear5", "noseWheels"], "gear", 0.22),
+            (["leftGear?", "rightGear?", "leftWheel", "rightWheel"], "gear", -0.24),
+        ],
         "extra": [one_pilot(-7.88, -1.13)],
         "copies": [flogger_petal(i) for i in range(24)],
         "paint": [(["petal*"], (0.24, 0.23, 0.22))],
@@ -1186,7 +1197,7 @@ AIRCRAFT = {
     },
     "mig29": {
         "stem": "mig29",
-        "flame": ((7.0, -0.40, 0.84), (-41, -3, 9.5)),
+        "flame": ((7.0, -0.40, 0.84), (-41, -3, 9.75)),
         "credit": ["Sergey Salov, Enrique Laso Leon, MiG-29 for FlightGear, GPL version 3", PILOT],
         "mesh": "Models/MiG-29.ac",
         "animations": "Models/MiG-29.xml",
