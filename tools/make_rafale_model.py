@@ -311,7 +311,7 @@ def main():
     airframe(args.source)
     undercarriage()
     config = {
-        "stem": "rafale",
+        "stem": "raf",
         "credit": [
             "andertan, Dassault Rafale, CC BY 4.0, cut into pieces by Benjamin Petit, changed here",
             "Jane's ATF revival, wings, wheels and paint, GPL-3.0",
