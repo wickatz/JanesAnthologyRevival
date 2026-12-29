@@ -314,7 +314,12 @@ pub fn smoke(h: &AircraftType, data: &BTreeMap<String, Vec<u8>>) -> AppResult<()
             continue;
         }
         let station = &combat.state.own().configuration().stations[index];
-        if !station.internal && station.weapon.seeker.signature == 0 {
+        // A laser bomb falls like any other without a spot to follow, and the
+        // practice aircraft is no target for one.
+        if !station.internal
+            && (station.weapon.seeker.signature == 0
+                || tore_sim::combat::guided::is_glide_bomb(&station.weapon))
+        {
             ballistic_smoke(combat.state.own().configuration(), index)?;
             continue;
         }

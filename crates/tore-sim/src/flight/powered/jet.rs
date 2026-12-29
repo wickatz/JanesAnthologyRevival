@@ -670,6 +670,64 @@ pub(super) mod tests {
             .collect()
     }
 
+    /// `SEAHAR.PT`'s 1 to 7 G rows: speed in ft/s and height in feet
+    /// (spec-derived).
+    const SEA_HARRIER_ROWS: [&[[f64; 2]]; 7] = [
+        &[
+            [170., 0.],
+            [250., 17000.],
+            [380., 34000.],
+            [550., 51000.],
+            [800., 50500.],
+            [1060., 44250.],
+            [1210., 36000.],
+            [1080., 0.],
+        ],
+        &[
+            [230., 0.],
+            [300., 17000.],
+            [405., 32500.],
+            [550., 44000.],
+            [775., 44000.],
+            [967., 39500.],
+            [1080., 33000.],
+            [1010., 0.],
+        ],
+        &[
+            [300., 0.],
+            [350., 14500.],
+            [420., 26750.],
+            [550., 38000.],
+            [750., 38000.],
+            [970., 29000.],
+            [930., 0.],
+        ],
+        &[
+            [380., 0.],
+            [415., 14000.],
+            [482., 25000.],
+            [550., 30000.],
+            [705., 30000.],
+            [870., 24000.],
+            [850., 0.],
+        ],
+        &[
+            [450., 0.],
+            [540., 23000.],
+            [685., 22500.],
+            [790., 19000.],
+            [790., 0.],
+        ],
+        &[
+            [510., 0.],
+            [570., 15000.],
+            [655., 14500.],
+            [730., 12000.],
+            [730., 0.],
+        ],
+        &[[550., 0.], [590., 7000.], [700., 7000.], [700., 0.]],
+    ];
+
     /// An aircraft with `id`'s identity and its PT figures (design 8.2).
     pub(in crate::flight::powered) fn fixture(id: AircraftId) -> Aircraft {
         let mut a = crate::models::variety::tests::synthetic(id);
@@ -709,6 +767,15 @@ pub(super) mod tests {
             }
         }
         a.envelopes = envelopes(stall, top);
+        if id == AircraftId::SeaHarrier {
+            // Its own rows: they lie closer together than the general ones
+            // above, and the 5 to 7 G rows end low.
+            for e in &mut a.envelopes {
+                if e.g != 0 {
+                    e.points = SEA_HARRIER_ROWS[e.g.unsigned_abs() as usize - 1].to_vec();
+                }
+            }
+        }
         a
     }
 
@@ -1061,6 +1128,18 @@ pub(super) mod tests {
         s.speed
     }
 
+    /// The speeds, kt, the pulls are compared at. The Sea Harrier slows
+    /// through its 6 G row's fast edge (432 kt) in a pull from 450 kt, where
+    /// the G jumps, so it is compared just below that edge.
+    fn pull_speeds(id: AircraftId) -> [f64; 2] {
+        let fast = if id == AircraftId::SeaHarrier {
+            400.
+        } else {
+            450.
+        };
+        [300., fast]
+    }
+
     fn within(value: f64, oracle: f64, share: f64) -> bool {
         (value / oracle - 1.).abs() <= share
     }
@@ -1076,7 +1155,7 @@ pub(super) mod tests {
             let pair = |f: &dyn Fn(bool) -> f64| (f(false), f(true));
             let (jet, oracle) = pair(&|o| stall_speed(id, o));
             assert!(within(jet, oracle, 0.1), "{id:?} stall {jet} {oracle}");
-            for speed in [300., 450.] {
+            for speed in pull_speeds(id) {
                 let (jet, oracle) = (peak_g(id, speed, false), peak_g(id, speed, true));
                 assert!(
                     within(jet.0, oracle.0, 0.1),
@@ -1214,7 +1293,7 @@ pub(super) mod tests {
                 peak = peak.max(s.lift_controls.body_rates[0].to_degrees());
             }
             assert!(within(peak, 225., 0.1), "{id:?} roll {peak}");
-            for speed in [300., 450.] {
+            for speed in pull_speeds(id) {
                 let (jet, oracle) = (peak_g(id, speed, false).1, peak_g(id, speed, true).1);
                 assert!(
                     within(jet, oracle, 0.15),

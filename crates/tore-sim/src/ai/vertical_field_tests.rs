@@ -19,6 +19,8 @@ const ROTORS: [AircraftId; 4] = [
     AircraftId::Ch47,
     AircraftId::V22,
 ];
+/// The jets too heavy to hover on full fuel.
+const HEAVY: [AircraftId; 3] = [AircraftId::Yak141, AircraftId::SeaHarrier, AircraftId::X32];
 const JETS: [AircraftId; 4] = [
     AircraftId::Av8,
     AircraftId::Yak141,
@@ -137,16 +139,17 @@ fn parked_with(
 /// enough to hover lines up on the runway first. Each holds 5 s, climbs
 /// straight up (within 100 ft of where it left the ground) to 500 ft (a
 /// helicopter) or 800 ft (a jet, which then accelerates), and flies on. No
-/// two hold on the runway at once. A Yak-141 on full fuel needs 99% of its
-/// thrust to hover, over the 90% limit, so it makes retail's short takeoff
-/// instead; on half fuel it takes off vertically.
+/// two hold on the runway at once. On full fuel a Yak-141 needs 99% of its
+/// thrust to hover, an X-32 97% and a Sea Harrier 91%, over the 90% limit, so
+/// they make retail's short takeoff instead; on half fuel they take off
+/// vertically.
 #[test]
 fn a_ground_started_wing_of_three_of_each_vertical_type_takes_off_vertically() {
     let cases = ROTORS
         .into_iter()
         .chain(JETS)
         .map(|kind| (kind, 1.0))
-        .chain([(AircraftId::Yak141, 0.5)]);
+        .chain(HEAVY.map(|kind| (kind, 0.5)));
     for (kind, fuel) in cases {
         let mut mission = AiMission::new();
         for member in 0..3u8 {
@@ -164,7 +167,7 @@ fn a_ground_started_wing_of_three_of_each_vertical_type_takes_off_vertically() {
         let lift = mission.actors()[0].airfield().unwrap().lift();
         let expected = match kind {
             _ if ROTORS.contains(&kind) => Lift::Rotor,
-            AircraftId::Yak141 if fuel > 0.9 => Lift::ShortJet,
+            _ if fuel > 0.9 && HEAVY.contains(&kind) => Lift::ShortJet,
             _ => Lift::Jet,
         };
         assert_eq!(lift, expected, "{kind:?} {fuel}");

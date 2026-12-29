@@ -233,7 +233,7 @@ pub fn station_stores(
                 // rounds it has left (its hardware stays, a rocket pod's
                 // empties).
                 items: if live::is_gun_pod(&station.weapon) {
-                    1
+                    config.gun_pod(index).map_or(1, |pod| pod.quantity.max(1))
                 } else {
                     u16::try_from(rounds(index).div_ceil(per_item)).unwrap_or(u16::MAX)
                 },

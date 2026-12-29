@@ -181,6 +181,12 @@ pub enum Location {
     Separate,
     /// Fitted Raptor bay magazines, forward store released first.
     Magazine,
+    /// Bombs stacked in rows from a bay's ceiling, the lowest released first
+    /// (the B-2, [`cluster_offset`]).
+    Cluster,
+    /// A bay store with only the next one shown: the rest of the row is not
+    /// drawn apart (the F-117A's single bombs, the X-32's small bay).
+    Single,
     /// A byte outside the six reviewed names.
     Other(u8),
 }
@@ -193,6 +199,10 @@ pub const TUNNEL_BYTE: u8 = 0x81;
 pub const SEPARATE_BYTE: u8 = 0x82;
 /// Fitted internal magazine, retained in replay store layouts.
 pub const MAGAZINE_BYTE: u8 = 0x83;
+/// [`Location::Cluster`]'s byte, outside the source's 0 to 5.
+pub const CLUSTER_BYTE: u8 = 0x84;
+/// [`Location::Single`]'s byte, outside the source's 0 to 5.
+pub const SINGLE_BYTE: u8 = 0x85;
 
 /// How far either side of a [`Location::Separate`] station its two pylons
 /// stand, feet: the Su-27's and Su-35's middle and outer underwing pylons,
@@ -216,6 +226,8 @@ impl Location {
             TUNNEL_BYTE => Self::Tunnel,
             SEPARATE_BYTE => Self::Separate,
             MAGAZINE_BYTE => Self::Magazine,
+            CLUSTER_BYTE => Self::Cluster,
+            SINGLE_BYTE => Self::Single,
             other => Self::Other(other),
         }
     }
@@ -231,14 +243,20 @@ impl Location {
             Self::Tunnel => TUNNEL_BYTE,
             Self::Separate => SEPARATE_BYTE,
             Self::Magazine => MAGAZINE_BYTE,
+            Self::Cluster => CLUSTER_BYTE,
+            Self::Single => SINGLE_BYTE,
             Self::Other(byte) => byte,
         }
     }
     pub fn bay(self) -> bool {
-        matches!(self, Self::InternalBay | Self::Magazine)
+        self == Self::InternalBay || self.placed_bay()
     }
     pub fn drawn(self) -> bool {
-        self.external() || self == Self::Magazine
+        self.external() || self.placed_bay()
+    }
+    /// A bay whose stores have their own fitted places inside it.
+    pub fn placed_bay(self) -> bool {
+        matches!(self, Self::Magazine | Self::Cluster | Self::Single)
     }
     /// Stores here hang outside the aircraft, on a pylon or rail.
     pub fn external(self) -> bool {
@@ -510,6 +528,10 @@ impl Rack {
                 mount[2] + offset,
             ];
         }
+        if self.location() == Location::Cluster {
+            let [right, up] = cluster_offset(slot, per_side, size);
+            return [mount[0] * mirror + right, mount[1] + up, mount[2]];
+        }
         if !self.location().external() {
             return [mount[0] * mirror, mount[1], mount[2]];
         }
@@ -596,6 +618,35 @@ impl Rack {
             [items, 0]
         }
     }
+}
+
+/// How wide a [`Location::Cluster`] bay is inside, feet: one of the detailed
+/// B-2's two (fitted, read from the model).
+const CLUSTER_WIDTH: f64 = 5.2;
+
+/// Where bomb `slot` of `on` hangs in a [`Location::Cluster`] bay, feet right
+/// of its middle and up from its ceiling: rows of bombs side by side, each row
+/// in the gaps of the one above. The last slot, which leaves first, is lowest.
+fn cluster_offset(slot: u16, on: u16, size: StoreSize) -> [f64; 2] {
+    let pitch = 2. * size.top + 0.04;
+    let across = f64::from(on)
+        .sqrt()
+        .ceil()
+        .min((CLUSTER_WIDTH / pitch).floor())
+        .max(1.);
+    let row = (f64::from(slot) / across).floor();
+    let column = f64::from(slot) - row * across;
+    let stagger = if across < 2. {
+        0.
+    } else if row % 2. == 0. {
+        -0.25
+    } else {
+        0.25
+    };
+    [
+        (column - (across - 1.) / 2. + stagger) * pitch,
+        -size.top - row * 0.87 * pitch,
+    ]
 }
 
 /// How many stores one rack group holds on a pylon carrying `on`: four hang
@@ -959,6 +1010,11 @@ pub fn station_move(id: AircraftId, hardpoint: usize) -> Option<StationMove> {
         // halfway to the outermost pylon (John 2026-10-14).
         (AircraftId::A10, 6) => at(Location::Wing, A10_WING[0], 0., Hang::AsRecorded),
         (AircraftId::A10, 7) => at(Location::Wing, A10_WING[1], 0., Hang::AsRecorded),
+        // The Sea Harrier's ADEN pods either side of the belly's middle, where
+        // the real ones hang (fitted; the record is beside the body).
+        (AircraftId::SeaHarrier, 4) => {
+            at(Location::Fuselage, 1.9, -3., Hang::FromBelow { up: -8. })
+        }
         // The Su-33's wing is the Su-27's, so it keeps that row (fitted).
         (AircraftId::Su27 | AircraftId::Su33, 7) => {
             at(Location::Wing, SU27_WING[0], SU27_WING[1], Hang::Separate)
@@ -966,6 +1022,28 @@ pub fn station_move(id: AircraftId, hardpoint: usize) -> Option<StationMove> {
         (AircraftId::Su35, 7) => at(Location::Wing, SU35_WING[0], SU35_WING[1], Hang::Separate),
         _ => None,
     }
+}
+
+/// Where a bay row's stores hang, feet right, up and forward: inside the bays
+/// of the detailed F-117A, B-2 and X-32 (fitted, read from the models; the
+/// records' places are below the belly). The B-2's bombs stack from the
+/// ceiling, the 500 lb ones ahead of the 2,000 lb ones. The X-32's bay is too
+/// small for its four rows, so each shows one store.
+fn bay_place(id: AircraftId, hardpoint: usize) -> Option<(Vector, Location)> {
+    use Location::{Cluster, Single};
+    Some(match (id, hardpoint) {
+        (AircraftId::F117, 4) => ([-1.35, 0.05, 1.25], Single),
+        (AircraftId::F117, 5) => ([1.35, 0.05, 1.25], Single),
+        (AircraftId::B2, 5) => ([-3.75, -0.9, 14.2], Cluster),
+        (AircraftId::B2, 6) => ([3.75, -0.9, 14.2], Cluster),
+        (AircraftId::B2, 7) => ([-3.75, -0.9, 2.6], Cluster),
+        (AircraftId::B2, 8) => ([3.75, -0.9, 2.6], Cluster),
+        (AircraftId::X32, 5) => ([-1.1, -0.45, 0.6], Single),
+        (AircraftId::X32, 6) => ([-0.25, 0.05, 0.75], Single),
+        (AircraftId::X32, 7) => ([1., -0.45, 0.6], Single),
+        (AircraftId::X32, 8) => ([-0.1, -0.75, 0.6], Single),
+        _ => return None,
+    })
 }
 
 /// The A-10's wing pylons for its rows 6 and 7, feet out (John 2026-10-14,
@@ -1053,6 +1131,18 @@ pub fn placed_on(
             mount,
             Rack {
                 location: MAGAZINE_BYTE,
+                ..Rack::from_source(h)
+            },
+        );
+    }
+    if h.location == Location::InternalBay.byte()
+        && let Some((mount, location)) = bay_place(id, hardpoint)
+    {
+        return (
+            mount,
+            Rack {
+                location: location.byte(),
+                paired: false,
                 ..Rack::from_source(h)
             },
         );
@@ -1385,6 +1475,30 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn bombs_stack_inside_the_b2s_bay_and_leave_from_the_bottom() {
+        let mut h = hardpoint(3, 0x1504);
+        h.count = 32;
+        let (mount, rack) = placed_on(AircraftId::B2, 6, &h, None);
+        assert!(rack.location().bay() && rack.location().drawn());
+        let size = StoreSize::of_shape(Some("MK82.SH"));
+        let at: Vec<Vector> = (0..32)
+            .map(|slot| rack.store_point(mount, 32, 0, slot, size))
+            .collect();
+        for (i, a) in at.iter().enumerate() {
+            assert!((a[0] - 3.75).abs() + size.top <= 2.8, "{a:?}");
+            assert!(
+                a[1] + size.top <= -0.9 + 1e-9 && a[1] - size.top > -6.75,
+                "{a:?}"
+            );
+            for b in &at[..i] {
+                assert!((a[0] - b[0]).hypot(a[1] - b[1]) >= 2. * size.top - 1e-9);
+            }
+        }
+        let first = rack.release_point(mount, 32, 31, 31, size);
+        assert!(at.iter().all(|a| first[1] <= a[1]));
     }
 
     #[test]

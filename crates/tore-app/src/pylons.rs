@@ -212,7 +212,7 @@ pub fn hung(store: &StorePose) -> Vec<Hung> {
                     side,
                     slot: *slot,
                     held: *slot < held[side],
-                    centre: if store.rack.location() == Location::Magazine {
+                    centre: if store.rack.location().placed_bay() {
                         store.rack.store_point(
                             store.mount,
                             store.loaded.max(store.items),
@@ -499,15 +499,19 @@ const RAIL_IN: f64 = 0.35;
 const HIND_SHOE: f64 = 0.1;
 /// How far its middle is ahead of the wingtip's, as on the imported F-104.
 const TIP_TANK_AHEAD: f64 = 0.7;
+/// How far the middle of the X-29's tip missile is ahead of its short tip's
+/// (fitted: the fins stand clear of the wing's trailing edge).
+const X29_TIP_AHEAD: f64 = 1.5;
 
 /// The stores model's part for a rocket or gun pod of `[length, diameter]`.
 fn pod_part(body: [f64; 2]) -> Option<&'static str> {
-    const PODS: [(&str, &str); 5] = [
+    const PODS: [(&str, &str); 6] = [
         ("LAU61", "LAU61.JT"),
         ("LAU10", "LAU10.JT"),
         ("B8", "B8.JT"),
         ("B13", "B13.JT"),
         ("SUU16", "SUU16.JT"),
+        ("SUU16", "ADEN.JT"),
     ];
     PODS.iter()
         .find(|(_, record)| {
@@ -538,6 +542,7 @@ pub(crate) fn detailed(
     let own = match name {
         "TANK" => TANK_PART,
         "LAU61" => tore_world::snapshot::pod_body("LAU61.JT"),
+        "SUU16" => tore_world::snapshot::pod_body("SUU16.JT"),
         // A fictional missile, drawn 20 ft long: it takes the game's length.
         "AAML.SH" => [20., 20. * dims.diameter / dims.length],
         _ => [dims.length, dims.diameter],
@@ -874,7 +879,24 @@ fn detailed_tip_shift(airframe: &Airframe, pylon: &PylonPlace, dims: &Dims, tank
         })
         // Farther off, that is not the tip this store belongs to.
         .filter(|shift| shift[0].abs() <= TIP_REACH)
+        .or_else(|| narrower_tip_shift(airframe, pylon, dims))
         .unwrap_or([0.; 3])
+}
+
+/// The X-29's original shape is about 13 ft wider than the aircraft was, so
+/// its tip missiles move farther than [`TIP_REACH`] to the true-size model, and
+/// aft with its tip.
+fn narrower_tip_shift(airframe: &Airframe, pylon: &PylonPlace, dims: &Dims) -> Option<Vector> {
+    if airframe.profile.id != AircraftId::X29 {
+        return None;
+    }
+    let p = pylon.point;
+    let [out, middle, along] = airframe.detailed_tip(p[2] - 3., p[1], dims.length / 2.)?;
+    Some([
+        (out + dims.radius) * p[0].signum() - p[0],
+        middle - (p[1] + dims.top - dims.radius),
+        along + X29_TIP_AHEAD - p[2] - dims.middle,
+    ])
 }
 
 /// What holds a pylon's `on` stores of `dims` up: the pylon slab from the

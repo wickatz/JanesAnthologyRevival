@@ -111,6 +111,33 @@ are always drawn; only its outriggers switch.
 `B2.SH` compares its split elevon word with strictly-above and strictly-below
 tests, which the shape reader now accepts.
 
+### Weapons in the bays
+
+The records put the F-117A's, B-2's and X-32's bay weapons below the belly.
+They now hang inside the bays of the detailed models, are drawn while the doors
+are open, and leave from there. All places are fitted from the models and are
+agent decisions, 2026-12-29. Feet right, up and forward.
+
+| Aircraft, rows | Place | How they hang |
+| --- | --- | --- |
+| F-117A 4, 5 | 1.35 each side, 0.05, 1.25 | One bomb a side |
+| B-2 5, 6 | bay middle 3.75 each side, ceiling -0.9, 14.2 | 32 Mk 82 in rows |
+| B-2 7, 8 | the same, 2.6 forward | Four Paveway III in rows |
+| X-32 5 to 8 | -1.1, -0.25, 1, -0.1 across, up to 0.05 | One store shown a row |
+
+The B-2's rows fill from the ceiling, each in the gaps of the one above, and the
+lowest bomb leaves first. The X-32's bay is about 3.6 ft wide and 1.75 ft deep:
+its default load cannot fit, so each row shows only the next store to leave.
+
+### Wingtips and gun pods
+
+The original X-29 shape is drawn about a third too wide. The detailed model has
+the true span, so its tip missiles are drawn at that model's tips, 1.5 ft
+forward of the shared rail place (fitted). They are still released from the
+record's place, 20 ft out. The Sea Harrier's two ADEN pods hang under the belly
+1.9 ft each side of its middle, 3 ft aft of the reference point (fitted; the
+record is 5 ft out, beside the body).
+
 The gunsight glass outlines and mirror places are fitted to the imported
 cockpit art. The B-2's cockpit has no glass: its HUD shows through the whole
 windscreen.
