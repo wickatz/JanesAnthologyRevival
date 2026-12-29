@@ -281,6 +281,9 @@ pub fn vertices<'a>(
             Location::Wing | Location::Separate | Location::Fuselage | Location::Centerline
         );
         let seat = |pylon: &PylonPlace| {
+            if let (Some(a), Location::Wingtip) = (moved, store.rack.location()) {
+                return (detailed_tip_shift(a, pylon, &dims), 0.);
+            }
             moved
                 .filter(|_| outside)
                 .map_or(([0.; 3], 0.), |a| detailed_shift(a, pylon, &dims, size))
@@ -463,10 +466,30 @@ fn detailed_shift(
         .filter(|h| h - lugs <= NEAR_SURFACE)
         .unwrap_or(lugs + RAIL);
     let near = 0.15 * dims.length;
-    let found = airframe.detailed_underside(p[0], middle, surface);
+    let mut along = 0.;
+    let found = airframe
+        .detailed_underside(p[0], middle, surface)
+        .or_else(|| {
+            // A narrower wing than the imported one can lie behind the pylon
+            // or ahead of it: the pylon goes there, a little in from the edge.
+            let over = |along: f64| {
+                airframe
+                    .detailed_underside(p[0], middle + along, surface)
+                    .filter(|[_, inboard]| *inboard == 0.)
+                    .map(|found| (along, found))
+            };
+            let (edge, at_edge) = (1..=16).find_map(|step| {
+                let far = f64::from(step) * 0.25;
+                over(-far).or_else(|| over(far))
+            })?;
+            let (at, found) = over(edge + near.min(1.) * edge.signum()).unwrap_or((edge, at_edge));
+            along = at;
+            Some(found)
+        });
     let Some([mut height, inboard]) = found else {
         return ([0.; 3], 0.);
     };
+    let middle = middle + along;
     // The lowest of the wing over the pylon, so nothing shows on top of it.
     let x = (p[0].abs() - inboard).max(0.) * p[0].signum();
     for forward in [middle - near, middle + near] {
@@ -503,7 +526,21 @@ fn detailed_shift(
             }
         }
     }
-    ([x - p[0], height - surface, 0.], drop)
+    ([x - p[0], height - surface, along], drop)
+}
+
+/// How far up a wingtip store moves so that it sits on the detailed model's
+/// tip as it sits on the imported one's.
+fn detailed_tip_shift(airframe: &Airframe, pylon: &PylonPlace, dims: &Dims) -> Vector {
+    let p = pylon.point;
+    let middle = p[2] + dims.middle;
+    let rise = airframe
+        .tip_edge(p[0], p[1], middle, dims.length / 4.)
+        .and_then(|[_, low, _]| {
+            let [height, _] = airframe.detailed_underside(p[0], middle, low)?;
+            Some(height - low)
+        });
+    [0., rise.unwrap_or(0.), 0.]
 }
 
 /// What holds a pylon's `on` stores of `dims` up: the pylon slab from the

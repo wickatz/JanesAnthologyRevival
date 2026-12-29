@@ -536,6 +536,19 @@ def strut(name, color, foot, head, chord, thick):
     return name, color, points, [(i, (i + 1) % 6, 6 + (i + 1) % 6, 6 + i) for i in range(6)]
 
 
+def hind_wingtip(side):
+    """Closes the end of the stub wing, open where the missile rail stood."""
+    loop = [
+        (-1.569, 3.767, -0.959), (-1.560, 3.769, -0.933), (-1.544, 3.769, -0.917), (-1.510, 3.767, -0.902),
+        (-1.449, 3.762, -0.901), (-1.385, 3.755, -0.910), (-1.195, 3.731, -0.971), (-1.039, 3.707, -1.059),
+        (-0.868, 3.677, -1.192), (-0.889, 3.682, -1.166), (-1.055, 3.702, -1.117), (-1.179, 3.719, -1.070),
+        (-1.301, 3.734, -1.037), (-1.417, 3.747, -1.014), (-1.515, 3.756, -1.013), (-1.547, 3.760, -1.005),
+    ]
+    points = [(x, side * y, z) for x, y, z in loop] + [(-1.40, side * 3.80, -0.96)]
+    faces = [(i, (i + 1) % len(loop), len(loop)) for i in range(len(loop))]
+    return f"tip{side}", (0.20, 0.16, 0.07), points, faces + [f[::-1] for f in faces]
+
+
 def navigator_glass(points):
     """The windows in the chin alone, for the radar plane's closed nose."""
     p = np.array(points, float)
@@ -812,7 +825,7 @@ AIRCRAFT = {
     },
     "f104": {
         "stem": "f104",
-        "flame": ((6.82, -0.50), (-61, 1.5)),
+        "flame": ((6.90, -0.41), (-61, 1.5)),
         "credit": ["Emmanuel Baranger, F-104 for FlightGear, GPL (version 2 text supplied)", PILOT],
         "mesh": "Models/nf104a.ac",
         "animations": "Models/nf104a.xml",
@@ -824,7 +837,7 @@ AIRCRAFT = {
         "drop": ["HDR*", "fusee", "trousfusee", "direction", "tip-tanks", "probe", "lampe*"],
         "warp": starfighter_wing,
         "added": [
-            lathe("nozzle", (0.17, 0.16, 0.16), (5.95, 0, -0.50), (1, 0, 0), [(0, 0.385), (0.4, 0.37), (0.9, 0.325), (0.9, 0.305), (0, 0.36)], 32),
+            lathe("nozzle", (0.17, 0.16, 0.16), (5.95, 0, -0.50), (1, 0, 0), [(0, 0.385), (0.75, 0.385), (1.0, 0.36), (1.0, 0.34), (0, 0.365)], 32),
         ],
         "smooth": ["nozzle"],
         "extra": [one_pilot(-6.78, -1.62)],
@@ -846,7 +859,8 @@ AIRCRAFT = {
         "fit": (76, -132, 88, -30),
         "scale": 9.843,
         # The twin cannon of the later P.
-        "drop": ["HDR*", "gsh30*", "lampe*"],
+        # Its pylons and missile rails too: the game draws its own with the weapons.
+        "drop": ["HDR*", "gsh30*", "lampe*", "supports", "supportslampes", "sousmissiles"],
         "extra": [one_pilot(-10.0, -2.5), one_pilot(-8.80, -2.08)],
         # The source paints a cat's eyes on the intake covers.
         "paint": [(["cachesentrees"], (0.33, 0.27, 0.14))],
@@ -871,7 +885,7 @@ AIRCRAFT = {
             spun(["main/*", "main?/*"], "rotor", HIND_ROTOR, (0, 0, -1)),
             spun(["tail/*", "tail?/*", "blur"], "tail-rotor", HIND_TAIL, (0, 1, 0)),
         ],
-        "added": [ring("blur", HIND_TAIL, (0, 1, 0), 0.30, 1.75)],
+        "added": [ring("blur", HIND_TAIL, (0, 1, 0), 0.30, 1.75), hind_wingtip(-1), hind_wingtip(1)],
         "shows": [(["blur"], "power", 0.4, 9)],
         "smears": [(["blur"], ((0.06, 0.06, 0.06), smeared([HIND_TAIL], (0, 1, 0), 3, 0.05, 0.30)))],
         "smooth": ["main*", "tail/*", "tail?/*"],
@@ -894,7 +908,7 @@ AIRCRAFT = {
         "added": [
             lathe(
                 "dish", (0.62, 0.64, 0.66), np.add(MAINSTAY_DISH, (0, 0, -0.95)), (0, 0, 1),
-                [(0, 0.01), (0, 2.2), (0.18, 3.6), (0.55, 4.75), (0.95, 5.1), (1.35, 4.75), (1.72, 3.6), (1.9, 2.2), (1.9, 0.01)],
+                [(0, 0.01), (0, 2.0), (0.18, 3.2), (0.55, 4.2), (0.95, 4.5), (1.35, 4.2), (1.72, 3.2), (1.9, 2.0), (1.9, 0.01)],
                 64,
             ),
             *(
