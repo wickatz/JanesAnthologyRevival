@@ -1220,7 +1220,7 @@ AIRCRAFT = {
         "flame": ((7.86, 0.065, 0.49), (-60, -1.0, 5.5)),
         "credit": [
             "Mathias Froehlich, StuartC and FGUK, F-18D for FlightGear, paint by Gary Brown, "
-            "NO LICENCE STATED: do not distribute",
+            "no licence stated by the source",
             PILOT,
         ],
         "mesh": "Models/fa-18d.ac",
