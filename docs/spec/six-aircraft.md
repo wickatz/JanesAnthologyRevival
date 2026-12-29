@@ -15,16 +15,22 @@ Fighters Anthology library. Each uses its own PT record through the
 aircraft. Values below are `spec-derived` unless marked. Every fit is an agent
 decision and says so.
 
+Update, 2026-12-29: the original project added its own F-117A and B-2 before this
+work was merged with it. Their flight fits, control surfaces and weapon bays are
+now the ones used, and everything below about those two aircraft is history,
+except the detailed models. Saved numbers were changed to follow the original
+project's; recordings of these aircraft from before the merge do not replay.
+
 ## Source records
 
 | Aircraft | PT | Shape | HUD | Cockpit art | Saved number |
 | --- | --- | --- | --- | --- | ---: |
-| Su-33 Flanker-D | `SU33.PT` | `SU27C.SH` | `SU33CC.HUD` | `~SU33H.PIC` | 37 |
-| F-117A Nighthawk | `F117.PT` | `F117.SH` | `F117.HUD` | `~F117H.PIC` | 38 |
-| B-2 Spirit | `B2.PT` | `B2.SH` | `B2.HUD` | `~B2H.PIC` | 39 |
-| X-29 FSW | `F29.PT` | `F29.SH` | `F29.HUD` | `~F29H.PIC` | 40 |
-| Sea Harrier FRS.2 | `SEAHAR.PT` | `SEAH.SH` | `SEAHAR_C.HUD` | `~SEAH.PIC` | 41 |
-| X-32 ASTOVL | `ASTOVL.PT` | `AST.SH` | `ASTOVL.HUD` | `~ASTH.PIC` | 42 |
+| Su-33 Flanker-D | `SU33.PT` | `SU27C.SH` | `SU33CC.HUD` | `~SU33H.PIC` | 72 |
+| F-117A Nighthawk | `F117.PT` | `F117.SH` | `F117.HUD` | `~F117H.PIC` | 49 |
+| B-2 Spirit | `B2.PT` | `B2.SH` | `B2.HUD` | `~B2H.PIC` | 48 |
+| X-29 FSW | `F29.PT` | `F29.SH` | `F29.HUD` | `~F29H.PIC` | 73 |
+| Sea Harrier FRS.2 | `SEAHAR.PT` | `SEAH.SH` | `SEAHAR_C.HUD` | `~SEAH.PIC` | 74 |
+| X-32 ASTOVL | `ASTOVL.PT` | `AST.SH` | `ASTOVL.HUD` | `~ASTH.PIC` | 75 |
 
 `SU33.PT` names the shape `SU27C.SH`; there is no `SU33.SH`. A detailed model's
 file therefore starts with `su27c`. Four PT records leave the HUD name empty

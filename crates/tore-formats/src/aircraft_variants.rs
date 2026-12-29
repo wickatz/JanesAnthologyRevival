@@ -160,6 +160,7 @@ fn row(
         store: store.map(Into::into),
         count,
         weight_class,
+        slew: [0; 4],
     }
 }
 /// A fixed sensor, jammer or gun.
