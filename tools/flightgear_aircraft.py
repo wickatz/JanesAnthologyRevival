@@ -693,6 +693,139 @@ F4_CREDIT = [
 ]
 
 
+FRESCO_MAINS = [f"polySurface79_lambert1_0.0{i}" for i in (*range(40, 52), 53, 54, 55, 56)]
+FRESCO_NOSE_WHEEL = [f"polySurface79_lambert1_0.0{i}" for i in ("07", "08", "52", "57", "58")]
+
+
+def fresco_shape(names, points):
+    """The MiG-15bis into the MiG-17: the body 0.9 m longer behind the wing,
+    the wing swept ten degrees further and a little shorter, its trailing edge
+    kinked where the longer root ends."""
+    p = np.array(points, float)
+    if names[-1].startswith("CP_") or not len(p):
+        return p
+    y = np.abs(p[:, 1])
+    if names[-1] in FRESCO_MAINS:
+        p[:, 0] += 0.36 * 1.1
+        return p
+    longer = 0.9 * np.clip((p[:, 0] - 4.2) / 3.9, 0, 1)
+    wing = (y > 0.72) & (p[:, 2] < 0.6)
+    outboard = np.where(wing, y - 0.72, 0)
+    p[:, 0] += longer * np.clip(1 - outboard / 1.8, 0, 1) + 0.36 * outboard
+    p[:, 1] = np.where(wing, np.sign(p[:, 1]) * (0.72 + outboard * 0.95), p[:, 1])
+    return p
+
+
+def plate(name, color, outline, y, thick=0.012):
+    """A thin upright sheet such as a fence: `outline` in aft and up."""
+    count = len(outline)
+    points = [(x, y + side * thick / 2, z) for side in (-1, 1) for x, z in outline]
+    around = [(i, (i + 1) % count, count + (i + 1) % count, count + i) for i in range(count)]
+    return name, color, points, [tuple(range(count)), tuple(range(2 * count - 1, count - 1, -1)), *around]
+
+
+def stamp(paint, art, where, across, up, width, detail=1.0):
+    """Lays a badge twice as wide as high on the skin where `where` holds:
+    `across` and `up` are metres from its middle, as one looks at it."""
+    u, v = across / width * 1024 + 512, 256 - up / width * 1024
+    on = where & (u >= 0) & (u < 1024) & (v >= 0) & (v < 512)
+    color = np.asarray(art).astype(float)[v[on].astype(int), u[on].astype(int)]
+    share = color[:, 3:] / 255
+    shade = np.broadcast_to(detail, where.shape)[on][:, None]
+    paint[on] = paint[on] * (1 - share) + color[:, :3] * shade * share
+
+
+def fulcrum_c(names, points):
+    """The fuller back of the MiG-29's Fulcrum-C, over the earlier one's."""
+    p = np.array(points, float)
+    x, z = p[:, 0], p[:, 2]
+    along = np.clip((x + 1.83) / 1.3, 0, 1) * np.clip((4.6 - x) / 3.4, 0, 1)
+    along = along * along * (3 - 2 * along)
+    back = (np.abs(p[:, 1]) < 0.6) & (x > -1.83) & (x < 4.6) & (z > 0.45)
+    p[:, 2] += np.where(back, 0.24 * along * np.clip((z - 0.45) / 0.25, 0, 1), 0)
+    return p
+
+
+def fulcrum_stars(image, place, facing, used):
+    """The red stars painted on: in the source they are cut out by transparency."""
+    p = np.asarray(image).astype(float)
+    x, y, z = (place[..., i] for i in range(3))
+    art = Image.new("RGBA", (1024, 512), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(art)
+    for size, tone in ((250, (236, 236, 232, 255)), (214, (196, 26, 24, 255))):
+        draw.polygon(
+            [
+                (512 + r * math.sin(i * math.pi / 5), 266 - r * math.cos(i * math.pi / 5))
+                for i in range(10)
+                for r in [size if i % 2 == 0 else size * 0.385]
+            ],
+            fill=tone,
+        )
+    for s in (-1, 1):
+        stamp(p, art, used & (np.abs(facing[..., 2]) > 0.7) & (z < 0.2), y - s * 4.62, 3.76 - x, 1.6)
+        stamp(p, art, used & (facing[..., 1] * s > 0.7) & (z > 0.8), (5.9 - x) * s, z - 1.35, 1.5)
+    return Image.fromarray(p.clip(0, 255).astype(np.uint8))
+
+
+def fresco_paint(image, place, facing, used):
+    """Vietnamese green and brown over the MiG-15's bare metal, laid on in the
+    model's own frame because the skin is cut into hundreds of pieces."""
+    p = np.asarray(image).astype(float)
+    x, y, z = (place[..., i] for i in range(3))
+    # What the bare skin shows: seams, rivets, stains. Its red paint goes.
+    light = p.mean(-1)
+    red = p[..., 0] > p[..., 1] * 1.25
+    light[red] = 128
+    detail = np.clip(light / 132, 0.62, 1.15)
+    warp = np.sin(1.7 * y + 0.9 * z) + 0.6 * np.sin(2.9 * x - 1.3 * y + 2)
+    field = np.sin(2.1 * x + 1.1 * warp + 1.6 * z) + 0.8 * np.sin(2.6 * y - 1.4 * x + 0.8 * warp)
+    fine = 0.35 * np.sin(9 * x + 4 * y + 3 * z) + 0.35 * np.sin(7 * y - 8 * z + 5 * x + 1)
+    brown = np.clip((field + fine - 0.35) / 0.25, 0, 1)[..., None]
+    top = np.array([78, 92, 52.0]) * (1 - brown) + np.array([104, 80, 56.0]) * brown
+    # Pale blue below, with a soft edge low on the body.
+    below = np.clip((-0.25 - facing[..., 2] - 0.15 * np.sin(3 * x)) / 0.2, 0, 1)[..., None]
+    paint = (top * (1 - below) + np.array([138, 156, 164.0]) * below) * detail[..., None]
+    side = 512
+    badge = Image.new("RGBA", (2 * side, side), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(badge)
+    draw.rectangle((0, 176, 1023, 336), fill=(222, 190, 40, 255))
+    draw.rectangle((18, 194, 1005, 318), fill=(186, 34, 30, 255))
+    draw.ellipse((312, 56, 712, 456), fill=(222, 190, 40, 255))
+    draw.ellipse((330, 74, 694, 438), fill=(186, 34, 30, 255))
+    points = [
+        (512 + r * math.sin(i * math.pi / 5), 256 - r * math.cos(i * math.pi / 5))
+        for i in range(10)
+        for r in [165 if i % 2 == 0 else 63]
+    ]
+    draw.polygon(points, fill=(228, 196, 44, 255))
+    number = Image.new("RGBA", (2 * side, side), (0, 0, 0, 0))
+    font = ImageFont.load_default(430)
+    ImageDraw.Draw(number).text((512, 256), "2047", font=font, fill=(186, 34, 30, 255), anchor="mm")
+
+    up, right = facing[..., 2], facing[..., 1]
+    for s in (-1, 1):
+        wing = (np.abs(up) > 0.7) & (z < 0.3)
+        stamp(paint, badge, used & wing, y - s * 3.75, 6.55 - x, 1.25, detail)
+        flank = right * s > 0.5
+        stamp(paint, badge, used & flank & (np.abs(y) < 0.8), (6.9 - x) * s, z - 0.12, 1.15, detail)
+        stamp(paint, number, used & flank & (x < 3.2), (1.75 - x) * s, z - 0.12, 1.0, detail)
+    # Rubber, soot and the insides stay as they were.
+    dark = np.clip((light - 32) / 12, 0, 1)[..., None]
+    dark[(np.abs(facing[..., 2]) > 0.7) & (np.abs(y) > 0.75) & (z > -0.2)] = 1
+    out = np.where(used[..., None], p * (1 - dark) + paint * dark, 0)
+    spread(out, used, 6)
+    return Image.fromarray(out.clip(0, 255).astype(np.uint8))
+
+
+def flogger_petal(i):
+    """One of the MiG-23's 24 nozzle petals, drawn once at the top."""
+    a, tilt = math.radians(15 * i), math.radians(13)
+    x_tilt = np.array([[math.cos(tilt), 0, -math.sin(tilt)], [0, 1, 0], [math.sin(tilt), 0, math.cos(tilt)]])
+    roll = np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
+    offset = (6.40, 0.542 * math.sin(a), 0.542 * math.cos(a) - 0.10)
+    return "Models/Nozzle/tile.ac", f"petal{i}", ["tile"], offset, lambda p: p @ x_tilt @ roll
+
+
 AIRCRAFT = {
     "f4": {
         **F4,
@@ -961,6 +1094,123 @@ AIRCRAFT = {
         "glass_color": (0.30, 0.25, 0.14),
         "heat": {"Turbine": (4.0, 2.9, 1.0, 0, 0), "nozzle/InNozzle*": (5.4, 4.4, 0.6, 0, 0)},
         "panels": 0.3,
+    },
+    "mig17": {
+        "stem": "m17",
+        "flame": ((9.40, 0.09), (-43, -0.5)),
+        "credit": ["Lee Elliott, Victor Slavutinskiy, MiG-15bis for FlightGear, GPL (version 2 text supplied), reshaped into a MiG-17F", PILOT],
+        "mesh": "Models/MiG-15bis.ac",
+        "animations": "Models/MiG-15bis.xml",
+        "skins": ["MiG-15bis.png"],
+        "skin_files": ["Models/MiG-15bis.png"],
+        "bake": {0: fresco_paint},
+        "warp": fresco_shape,
+        "fit": (44, -64, 47, -14),
+        "scale": 9.843,
+        "drop": ["CP_L*", "CP_RB*", "CP_RH*", "CP_RL*"],
+        "extra": [one_pilot(-0.80, -0.70)],
+        "gear": [*FRESCO_MAINS, *FRESCO_NOSE_WHEEL, "polySurface79_lambert1_0.002", "polySurface79_lambert1_0.059"],
+        "moves": [
+            (FRESCO_NOSE_WHEEL, "turn", "gear", (1.02, 0, -0.20), (0, -1, 0), [(0, -math.pi / 2), (1, 0)]),
+            *(
+                ([f"polySurface79_lambert1_0.0{i}" for i in legs], "turn", "gear", (4.2, y, -0.12), (1, 0, 0), [(0, turn), (1, 0)])
+                for legs, y, turn in (
+                    ((40, 42, 46, 48, 53, 55), 2.05, -math.pi / 2),
+                    ((41, 43, 47, 49, 54, 56), -2.05, math.pi / 2),
+                )
+            ),
+        ],
+        # The braces reach inward of the hinge: they go before the legs do.
+        "shows": [(["polySurface79_lambert1_0.044", "polySurface79_lambert1_0.045"], "gear", 0.8, 2)],
+        "travel": {"aileron": 0.27, "elevator": 0.6},
+        "added": [
+            *(
+                plate(f"fence{y}", (0.33, 0.33, 0.22), [(5.55, -0.10), (5.62, 0.02), (6.75, 0.05), (6.95, -0.08)], y)
+                for y in (-3.75, 3.75)
+            ),
+            plate("keel", (0.52, 0.58, 0.61), [(7.75, -0.32), (8.05, -0.55), (8.85, -0.50), (8.95, -0.15)], 0, 0.03),
+        ],
+        "paint": [(["CP_FCFrame*", "CP_RCFrame*"], (0.31, 0.35, 0.21)), (["polySurface79_lambert1_0.003"], (0.20, 0.19, 0.18))],
+        "glass": ["CP_FCGlass", "CP_RCGlass"],
+        "glass_color": (0.16, 0.18, 0.18),
+        "heat": {
+            "polySurface79_lambert1_0.003": (9.3, 8.0, 0.8, 0, 0.09), "FUS_JPOne": (8.9, 7.0, 0.9, 0, 0.09),
+            "FUS_Laminator": (8.0, 6.0, 1.0, 0, 0.09), "FUS_Turbine": (8.0, 5.0, 1.0, 0, 0.09),
+        },
+        "panels": 0.2,
+    },
+    "mig21": {
+        "stem": "mig21",
+        "flame": ((5.95, 0.19), (-56, -1.5)),
+        "credit": [
+            "Petar Jedvaj, David Culp, Raptor, Stuart Cassie, Gary Brown, pinto and others, MiG-21bis for FlightGear, GPL version 3",
+            PILOT,
+        ],
+        "mesh": "Models/MiG-21bis.ac",
+        "animations": "Models/MiG-21bis.xml",
+        "skins": ["Default.png"],
+        "skin_files": ["Models/Liveries/USSR.png"],
+        "fit": (77, -67, 41.5, -18),
+        "scale": 9.843,
+        "drop": ["pylons", "canopyFrontInside", "canopyInside", "gear-box"],
+        "extra": [one_pilot(-6.72, -0.46)],
+        "controls": [(r"fdm/jsbsim/fcs/speedbrake-.*-pos-norm", "brake")],
+        "glass": ["canopyGlass", "canopyFrontGlass"],
+        "glass_color": (0.16, 0.18, 0.18),
+        "heat": {"heat": (5.2, 4.8, 1.0, 0, 0.19), "choke": (5.2, 4.7, 0.8, 0, 0.19), "nozzle": (5.9, 4.9, 0.9, 0, 0.19)},
+        "panels": 0.2,
+    },
+    "mig23": {
+        "stem": "mig23",
+        "flame": ((6.75, -0.10), (-29, -0.5)),
+        "credit": [
+            "Tim Samedov, Daniel Overbeck, Sergei Salyshka, Renaud Roquefort, MiG-23 for FlightGear, GPL version 3",
+            PILOT,
+        ],
+        "mesh": "Models/model.ac",
+        "animations": "Models/MiG-23.xml",
+        "skins": ["55_white_VVS.png", "nab.png"],
+        "skin_files": ["Models/LiveriesMLD/2786_SyAAF.png", "Models/nab.png"],
+        "fit": (44, -33, 30.15, -10),
+        "scale": 4.921,
+        # What only the later MLD carries.
+        "drop": ["leadingEdge", "vortexGenerator", "cfd", "glass1I", "glass2I"],
+        "extra": [one_pilot(-7.88, -1.13)],
+        "copies": [flogger_petal(i) for i in range(24)],
+        "paint": [(["petal*"], (0.24, 0.23, 0.22))],
+        "controls": [(r"sim/multiplay/generic/float\[1\]", "sweep")],
+        "glass": ["glass1E", "glass2E"],
+        "glass_color": (0.16, 0.18, 0.18),
+        "heat": {"OBJ0087": (5.3, 4.7, 1.0, 0, -0.10), "petal*": (6.76, 6.0, 0.7, 0, -0.10)},
+        "panels": 0.2,
+    },
+    "mig29": {
+        "stem": "mig29",
+        "flame": ((7.0, -0.40, 0.84), (-41, -3, 9.5)),
+        "credit": ["Sergey Salov, Enrique Laso Leon, MiG-29 for FlightGear, GPL version 3", PILOT],
+        "mesh": "Models/MiG-29.ac",
+        "animations": "Models/MiG-29.xml",
+        "skins": ["MiG-29_1.png", "MiG-29_2.png"],
+        "skin_files": ["Models/MiG-29_1.png", "Models/MiG-29_2.png"],
+        "fit": (114, -54, 61, -20),
+        "scale": 9.843,
+        "warp": fulcrum_c,
+        "bake": {0: fulcrum_stars, 1: fulcrum_stars},
+        "paint": [(["fuselage.piece*"], (0.25, 0.26, 0.27))],
+        "drop": ["MiG-29.BN*", "FP-8.G?", "FPK-250.G", "Insignia"],
+        "extra": [one_pilot(-6.33, -0.46)],
+        "controls": [
+            (r"mig29/systems/CS/Stabilator/(left|right)-pos-norm", "elevator"),
+            (r"fdm/jsbsim/fcs/LERX-pos-norm", "flaps"),
+        ],
+        "travel": {"elevator": 0.6},
+        "glass": ["CanopyGlass", "FrontGlass"],
+        "glass_color": (0.16, 0.18, 0.18),
+        "heat": {
+            "forstabs": (5.7, 5.5, 1.0, 0.84, -0.40), "engtun": (6.1, 5.4, 0.8, 0.84, -0.40),
+            "Nozzle[LR]I*": (7.1, 6.0, 0.8, 0.84, -0.40),
+        },
+        "panels": 0.5,
     },
     "apa": {
         "stem": "apa",

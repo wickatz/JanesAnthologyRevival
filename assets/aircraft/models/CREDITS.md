@@ -28,7 +28,11 @@ shading, pilots and paint corrections added.
 | f104 | NF-104A, without its rocket | Emmanuel Baranger | GPL, version 2 text supplied |
 | hind | Mi-24 | Emmanuel Baranger | GPL, version 2 text supplied |
 | il76 | IL-76, with a radar dish added here | Emmanuel Baranger | GPL, version 2 text supplied |
+| m17 | MiG-15bis, reshaped into a MiG-17F and repainted here | Lee Elliott, Victor Slavutinskiy (github.com/xcvb85/MiG-15bis); metal texture after Mayang Murni Adnin | GPL, version 2 text supplied |
+| mig21 | MiG-21bis | Petar Jedvaj, David Culp, Raptor, Stuart Cassie, Gary Brown, pinto and others (github.com/l0k1/MiG-21bis) | GPL, version 3 |
+| mig23 | MiG-23ML | Tim Samedov, Daniel Overbeck, Sergei Salyshka; liveries Renaud Roquefort (github.com/xcvb85/MiG-23MLD) | GPL, version 3 |
+| mig29 | MiG-29 9-12, with a Fulcrum-C's back shaped here | Sergey Salov, Enrique Laso Leon (github.com/Mercenary-Mercury/MiG-29_9-12) | GPL, version 3 |
 
-The pilot in the A-4, A-7, AV-8B, F-4, F-14, F-15, F-16, F/A-18, F-22, F-104 and Mi-24 is from the A-10.
+The pilot in the A-4, A-7, AV-8B, F-4, F-14, F-15, F-16, F/A-18, F-22, F-104, Mi-24 and the MiGs is from the A-10.
 Apart from the F-16, none of the FlightGear aircraft under version 2 states "or any
 later version" that we found: check that before distributing them with this GPL-3.0 program.

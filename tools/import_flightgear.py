@@ -543,6 +543,11 @@ def assemble(config, source, materials, meshes, animations):
             if match(mesh.names, patterns):
                 up = np.array([0.0, 0.0, 1.0])
                 steps.insert(0, Step("slide", channel, np.zeros(3), up, [(0.0, 0.0), (1.0, rise)]))
+        # A pose nothing drives needs no part of its own.
+        while steps and steps[-1].channel is None:
+            matrix = steps.pop().matrix(0.0)
+            p = p @ matrix[:3, :3].T + matrix[:3, 3]
+            n = n @ matrix[:3, :3].T
         texture = Path(mesh.texture).name if mesh.texture else None
         skin = order.index(texture) if texture in order else -1
         clear = np.array([m[1] > 0.02 for m in materials])[material]
@@ -620,6 +625,36 @@ def posed(part, values):
         matrix = matrix @ s.matrix(values.get(s.channel, 0.0))
     p = data[0] @ matrix[:3, :3].T + matrix[:3, 3]
     return p, data[1] @ matrix[:3, :3].T
+
+
+def unwrapped(parts, slot, side=2048):
+    """Where on the aircraft each texel of a skin lies, its normal, and which
+    texels are used at all: paint can then be laid on in the model's frame."""
+    place, facing = np.zeros((side, side, 3)), np.zeros((side, side, 3))
+    used = np.zeros((side, side), bool)
+    for _, _, data in parts:
+        p, n, uv, skin, _, clear, _ = data
+        for t in np.flatnonzero((np.floor(skin) == slot) & ~clear):
+            corner = uv[t] * [side, -side] + [0, side]
+            low = np.maximum(np.floor(corner.min(0)).astype(int) - 1, 0)
+            high = np.minimum(np.ceil(corner.max(0)).astype(int) + 2, side)
+            if (high <= low).any():
+                continue
+            a, b = corner[1] - corner[0], corner[2] - corner[0]
+            area = a[0] * b[1] - a[1] * b[0]
+            if abs(area) < 1e-9:
+                continue
+            x, y = np.meshgrid(np.arange(low[0], high[0]) + 0.5, np.arange(low[1], high[1]) + 0.5)
+            dx, dy = x - corner[0, 0], y - corner[0, 1]
+            v = (dx * b[1] - dy * b[0]) / area
+            w = (dy * a[0] - dx * a[1]) / area
+            inside = (v >= -1e-6) & (w >= -1e-6) & (v + w <= 1 + 1e-6)
+            weight = np.stack([1 - v - w, v, w], -1)[inside]
+            window = slice(low[1], high[1]), slice(low[0], high[0])
+            place[window][inside] = weight @ p[t]
+            facing[window][inside] = weight @ n[t]
+            used[window] |= inside
+    return place, facing, used
 
 
 def write(config, parts, source, out):
@@ -709,6 +744,8 @@ def write(config, parts, source, out):
             image = image.resize((side, side), Image.LANCZOS)
         if i in config.get("adjust", {}):
             image = config["adjust"][i](image)
+        if i in config.get("bake", {}):
+            image = config["bake"][i](image, *unwrapped(parts, i, side))
         image.save(out / f"{stem}_{i}.jpg", quality=92, subsampling=0)
         top.append(f"skin {stem}_{i}.jpg")
     top.append(f"panels {config.get('panels', 0.0):g}")
