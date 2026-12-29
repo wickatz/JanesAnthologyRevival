@@ -24,7 +24,7 @@ shading, pilots and paint corrections added.
 | f14 | F-14B | Richard Harrison, Enrique Laso, Flying Toaster and others | GPL as part of FGAddon, no text supplied |
 | f15 | F-15C | Richard Harrison; liveries Enrico Castaldi | GPL, no text supplied |
 | f16 | F-16C | Erik Hofman, J Maverick 16, Nikolai V. Chr., Richard Harrison and others | GPL, version 2 or later |
-| f18 | F-18D | Mathias Froehlich, StuartC (FGUK); liveries Gary Brown (github.com/SammySkycrafts/F-18D) | **none stated: private use only, do not distribute** |
+| f18 | F-18D | Mathias Froehlich, StuartC (FGUK); liveries Gary Brown (github.com/SammySkycrafts/F-18D) | none stated by the source, see below |
 | f22 | F-22 | Fabrizio Fracaroli | GPL, version 2 text supplied |
 | f104 | NF-104A, without its rocket | Emmanuel Baranger | GPL, version 2 text supplied |
 | hind | Mi-24 | Emmanuel Baranger | GPL, version 2 text supplied |
@@ -48,8 +48,23 @@ shading, pilots and paint corrections added.
 | stores | Weapons, tanks, pods, pylons and racks | This project, drawn with `tools/make_stores.py` | GPL-3.0 |
 
 The pilot in the A-4, A-7, AV-8B, F-4, F-14, F-15, F-16, F/A-18, F-22, F-104, Mi-24, V-22, Rafale, X-29, X-31, X-32, Yak-141, F-47, XR-10, F-117, Su-25, Su-33 and the MiGs is from the A-10.
-Apart from the F-16, none of the FlightGear aircraft under version 2 states "or any
-later version" that we found: check that before distributing them with this GPL-3.0 program.
+
+## Licences
+
+The models are separate works from the GPL-3.0 program that shows them; each file stays under the
+licence in its row. Apart from the F-16, none of the FlightGear aircraft under version 2 states "or
+any later version" that we found, so those stay under version 2
+([LICENSE-GPL-2.0.txt](LICENSE-GPL-2.0.txt)); version 3 is this repository's [LICENSE](../../../LICENSE).
+The models' own sources are in [FGAddon](https://sourceforge.net/p/flightgear/fgaddon/HEAD/tree/trunk/Aircraft/)
+or at the address in the row, and the tools and settings that turn them into these files are in
+[tools/](../../../tools/). The Rafale's body is under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## F/A-18D
+
+Its source states no licence. It is included by decision of this fork's owner, with credit to its
+makers, and comes with no permission of ours to reuse it. If you made it and want it changed or
+removed, please open an issue.
 
 ## A310
 
