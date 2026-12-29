@@ -694,22 +694,26 @@ def write(config, parts, source, out):
     place = lambda p: scale * p @ turn.T + move
 
     # Retracted wheels must not darken the belly, nor doors their own wells.
-    dark = [
-        visibility(
-            p.reshape(-1, 3),
-            n.reshape(-1, 3),
-            everything if part[1] else body,
-            rng,
-        )
-        for (p, n), part in zip(placed, parts)
-    ]
+    dark = [None] * len(parts)
+
+    def shade_parts(chosen, poses, occluders):
+        if chosen:
+            points, normals = (
+                np.concatenate([poses[k][what].reshape(-1, 3) for k in chosen]) for what in (0, 1)
+            )
+            ends = np.cumsum([poses[k][0].size // 3 for k in chosen])[:-1]
+            open_sky = np.split(visibility(points, normals, occluders, rng), ends)
+            for k, share in zip(chosen, open_sky):
+                dark[k] = share
+
     # Wheel doors are seen closed for most of a flight: shade them that way.
+    door = lambda part: not part[1] and any(s.channel == "gear" for s in part[0])
+    pick = lambda wanted: [k for k, part in enumerate(parts) if wanted(part)]
+    shade_parts(pick(lambda part: part[1]), placed, everything)
+    shade_parts(pick(lambda part: not part[1] and not door(part)), placed, body)
     closed = [posed(part, {}) for part in parts]
     shut = np.concatenate([p[0] for p, part in zip(closed, parts) if not part[1]])
-    for i, part in enumerate(parts):
-        if not part[1] and any(s.channel == "gear" for s in part[0]):
-            p, n = closed[i]
-            dark[i] = visibility(p.reshape(-1, 3), n.reshape(-1, 3), shut, rng)
+    shade_parts(pick(door), closed, shut)
     vertices, indices, header = [], [], []
     count = 0
     for (steps, shown, data), open_sky in zip(parts, dark):
