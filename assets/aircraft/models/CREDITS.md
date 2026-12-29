@@ -9,7 +9,7 @@ shading, pilots and paint corrections added.
 | a4 | A-4F | Stuart Buchanan and others | GPL, version 2 text supplied |
 | a10 | A-10 | Lee Elliott, Alexis Bory, David Bastien | GPL, version 2 text supplied |
 | a7 | A-7E | This project, drawn with `tools/make_a7_model.py` | GPL-3.0 (pilot as below) |
-| a310 | A310-300; wheels made here | Boris Le Veve, Heiko Schmidt, Tony Fosler, Craig Ritchie (TFS); paint Steve Tran | Freeware for Flight Simulator, NO licence found: private use only, do not distribute |
+| a310 | A310-300 | OUTPISTON; its paint names Boris Le Veve, Heiko Schmidt, Tony Fosler, Craig Ritchie (TFS) and Steve Tran | CC BY-NC-SA 4.0, see below |
 | ac130 | C-130 | Emmanuel Baranger and others; guns, sensor and paint by this project | GPL, version 2 text supplied |
 | apa | AH-64 | Alex Park | "GPL", no version named |
 | av8 | Harrier GR3 | Petar Jedvaj, Andy Ross, Gary Brown and others; reshaped into the AV-8B and painted by this project | GPL, version 3 text supplied |
@@ -43,3 +43,12 @@ shading, pilots and paint corrections added.
 The pilot in the A-4, A-7, AV-8B, F-4, F-14, F-15, F-16, F/A-18, F-22, F-104, Mi-24, V-22, Rafale, X-31, Yak-141, Su-25 and the MiGs is from the A-10.
 Apart from the F-16, none of the FlightGear aircraft under version 2 states "or any
 later version" that we found: check that before distributing them with this GPL-3.0 program.
+
+## A310
+
+"SATA International Airbus A310-300" (https://skfb.ly/pMCVJ) by OUTPISTON is licensed under
+CC Attribution-NonCommercial-ShareAlike (http://creativecommons.org/licenses/by-nc-sa/4.0/).
+Changed here: converted and scaled to this game, doubled flap surfaces removed, flaps, ailerons,
+elevators and rudder cut out so that they move, shading and landing gear added. The changed model
+(`a310.hdm`, `a310_0.jpg`) is under the same licence: credit, no commercial use, share alike. It is
+not part of the GPL-3.0 program.

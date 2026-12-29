@@ -1503,7 +1503,11 @@ AIRCRAFT = {
     },
     "a310": {
         "stem": "a310",
-        "credit": ["Boris Le Veve, Heiko Schmidt, Tony Fosler, Craig Ritchie (TFS A310), paint Steve Tran; freeware, licence not stated"],
+        "credit": [
+            "SATA International Airbus A310-300 (https://skfb.ly/pMCVJ) by OUTPISTON, CC BY-NC-SA 4.0",
+            "its paint names Boris Le Veve, Heiko Schmidt, Tony Fosler, Craig Ritchie (TFS A310) and Steve Tran",
+            "changed: converted, wheels added, controls cut out; this model is CC BY-NC-SA 4.0 too",
+        ],
         "mesh": "Models/a310.ac",
         "animations": "Models/a310.xml",
         "skins": ["tfs_a313_t.jpg"],
