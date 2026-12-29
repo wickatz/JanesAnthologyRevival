@@ -412,6 +412,26 @@ class X31:
 # ---------------------------------------------------------------------- X-29
 
 
+def worm(view, at, x, z, long, tall, ink, forward):
+    """The agency's old rounded letters, NASA, as strokes around a middle."""
+    d = ImageDraw.Draw(view)
+    stroke, w, gap = tall * 0.24, long * 0.21, long * 0.053
+    flip = 1 if forward else -1
+    for k, kind in enumerate("NASA"):
+        x0 = -long / 2 + k * (w + gap)
+        arc = lambda cx, cz, r, a, b: [(cx + r * math.cos(math.radians(a + (b - a) * i / 10)), cz + r * math.sin(math.radians(a + (b - a) * i / 10))) for i in range(11)]
+        r, top, low = w * 0.22, tall / 2, -tall / 2
+        if kind == "N":
+            path = [(x0, low), (x0, top - r)] + arc(x0 + r, top - r, r, 180, 40) + arc(x0 + w - r, low + r, r, 220, 360) + [(x0 + w, top)]
+        elif kind == "A":
+            path = [(x0, low)] + arc(x0 + w / 2, top - r * 0.6, r * 0.6, 160, 20) + [(x0 + w, low)]
+        else:
+            q = tall / 4
+            path = [(x0 + w, top)] + arc(x0 + q, top - q, q, 90, 270) + arc(x0 + w - q, low + q, q, 90, -90) + [(x0, low)]
+        dots = [at(x + flip * a, z + b) for a, b in path]
+        d.line(dots, fill=ink, width=int(stroke * kit.SCALE), joint="curve")
+
+
 class X29:
     ground, belly = -1.80, -0.80
     nose_gear, main_gear = (4.55, 0.24, 0.0), (9.75, 1.02, 0.33, 0.50, -0.62)
@@ -444,20 +464,20 @@ class X29:
             (11.6, 0, 0.67, -0.64, 0.60, 0, 2.5), (12.8, 0, 0.56, -0.55, 0.56, 0, 2.1), (13.85, 0, 0.49, -0.49, 0.49, 0, 2.0),
         ])
         loft("spine", [
-            (4.98, 0, 0.35, 0.2, 0.93, 0.46, 2.1), (5.8, 0, 0.35, 0.2, 0.93, 0.46, 2.1), (7.4, 0, 0.33, 0.2, 0.90, 0.46, 2.1),
+            (4.62, 0, 0.35, 0.2, 0.93, 0.46, 2.1), (5.8, 0, 0.35, 0.2, 0.93, 0.46, 2.1), (7.4, 0, 0.33, 0.2, 0.90, 0.46, 2.1),
             (9.6, 0, 0.26, 0.2, 0.82, 0.46, 2.0), (11.6, 0, 0.16, 0.2, 0.71, 0.46, 2.0), (13.6, 0, 0.09, 0.2, 0.55, 0.42, 2.0),
         ])
         cockpit([
-            (2.62, 0.22, 0.24, 0.405, 0.34, 2), (3.0, 0.32, 0.30, 0.71, 0.39, 2), (3.4, 0.365, 0.34, 0.92, 0.42, 2),
-            (3.9, 0.38, 0.36, 1.03, 0.44, 2), (4.5, 0.37, 0.38, 1.02, 0.46, 2), (5.04, 0.35, 0.4, 0.945, 0.46, 2),
-        ], 3.24, (4.36, 0.83))
+            (2.74, 0.22, 0.24, 0.42, 0.34, 2), (3.0, 0.32, 0.30, 0.70, 0.39, 2), (3.35, 0.385, 0.34, 0.97, 0.42, 2),
+            (3.8, 0.41, 0.36, 1.11, 0.44, 2), (4.25, 0.39, 0.38, 1.08, 0.46, 2), (4.68, 0.35, 0.4, 0.945, 0.46, 2),
+        ], 3.24, (4.26, 0.83))
         kit.lathe("nozzle", (13.8, 0, 0), (1, 0, 0), [(-0.05, 0.475), (0.12, 0.47), (0.50, 0.425), (0.86, 0.35), (0.865, 0.33), (0.82, 0.32)], color=METAL)
         kit.lathe("burner", (13.8, 0, 0), (1, 0, 0), [(0.82, 0.32), (0.4, 0.38), (-0.9, 0.38), (-0.9, 0.01)], inside=True, color=HOT)
         rows = lambda *ys: [self.wing(y) for y in ys]
         for side, label in ((-1, "l"), (1, "r")):
             inlet = loft(f"side-{label}", [
-                (5.55, side * 0.77, 0.20, -0.47, 0.45, 0, 3.0), (6.4, side * 0.77, 0.24, -0.53, 0.50, 0, 3.0),
-                (7.6, side * 0.74, 0.28, -0.60, 0.53, 0, 3.0), (9.6, side * 0.66, 0.26, -0.58, 0.50, 0, 2.8),
+                (5.55, side * 0.63, 0.31, -0.42, 0.40, 0, 2.1), (6.4, side * 0.65, 0.35, -0.49, 0.46, 0, 2.4),
+                (7.6, side * 0.68, 0.33, -0.58, 0.52, 0, 2.8), (9.6, side * 0.66, 0.26, -0.58, 0.50, 0, 2.8),
                 (11.6, side * 0.50, 0.24, -0.44, 0.42, 0, 2.4), (13.2, side * 0.38, 0.16, -0.28, 0.28, 0, 2.0),
             ], bend=lambda p, side=side: p + np.outer(np.clip((6.4 - p[:, 0]) / 0.85, 0, 1) * (np.abs(p[:, 1]) - 0.57) * 0.55, [1, 0, 0]))
             mouth(f"inlet-{label}", inlet, 1.5, (0.80, 0.80, 0.79), thick=0.035)
@@ -474,11 +494,11 @@ class X29:
                     (x, side * y, 0.01, z - 0.09, z - 0.07, z - 0.08, 2), (x + 0.25, side * y, 0.055, z - 0.17, z, z - 0.08, 2),
                     (x + 0.75, side * y, 0.05, z - 0.15, z, z - 0.07, 2), (x + 1.02, side * y, 0.01, z - 0.07, z - 0.05, z - 0.06, 2),
                 ], count=14)
-            slab("canard", [(0.92, 5.98, 7.88, 0.27), (1.5, 6.55, 8.02, 0.27), (2.07, 7.11, 8.15, 0.27)], 0, 1, 0.72)
+            slab("canard", [(0.90, 5.98, 8.10, 0.27), (1.5, 6.55, 8.26, 0.27), (2.12, 7.13, 8.42, 0.27)], 0, 1, 0.72)
             # The strakes beside the engine and their flaps.
-            edge = [(11.0, 0.72), (11.7, 0.98), (13.0, 0.98), (13.0, 0.40), (11.0, 0.50)]
+            edge = [(11.0, 0.72), (11.7, 0.98), (13.3, 0.98), (13.3, 0.40), (11.0, 0.50)]
             kit.plate(f"strake-{label}", [(x, side * y, 0.24) for x, y in edge][::side], 0.06)
-            kit.plate(f"strakeflap-{label}", [(x, side * y, 0.24) for x, y in ((13.02, 0.98), (14.0, 0.92), (14.0, 0.56), (13.02, 0.54))][::side], 0.05)
+            kit.plate(f"strakeflap-{label}", [(x, side * y, 0.24) for x, y in ((13.32, 0.98), (14.45, 0.98), (14.45, 0.53), (13.32, 0.53))][::side], 0.05)
             kit.plate(f"brake-{label}", [(11.05, side * 0.755, -0.06), (12.05, side * 0.665, -0.06), (12.05, side * 0.66, 0.18), (11.05, side * 0.75, 0.18)][::side], 0.03)
             color = (0.75, 0.05, 0.04) if side < 0 else (0.04, 0.55, 0.15)
             _, lead, _, z = self.wing(4.10)
@@ -500,7 +520,7 @@ class X29:
                 line = hinged(self.wing, side, 0.752, a, b)
                 out += [([f"flap-{part}-{label}"], turn(c, *line, table)) for c, table in (("elevator", full(7)), ("aileron", full(16)), ("flaps", [(0, 0), (1, 18)]))]
             out += [
-                ([f"strakeflap-{label}"], turn("elevator", (13.02, 0, 0.24), (0, 1, 0), full(20))),
+                ([f"strakeflap-{label}"], turn("elevator", (13.32, 0, 0.24), (0, 1, 0), full(20))),
                 ([f"brake-{label}"], turn("brake", (11.05, side * 0.75, 0.06), (0, 0, 1), [(0, 0), (1, side * 50)])),
                 ([f"door-nose{side}"], turn("gear", (4.4, side * 0.16, -0.76), (1, 0, 0), [(0, 0), (0.35, side * 85), (1, side * 85)])),
                 ([f"door-main{side}"], turn("gear", (9.6, side * 0.61, -0.73), (1, 0, 0), [(0, 0), (0.35, side * 80), (1, side * 80)])),
@@ -508,19 +528,17 @@ class X29:
         return out + gear_steps(self.nose_gear, self.main_gear, self.belly)
 
     def paint(self):
-        white, blue, red, gold, ink = (222, 223, 222), (32, 62, 122), (168, 36, 40), (222, 176, 44), (40, 46, 58)
+        white, dark, red, orange, ink = (228, 229, 228), (30, 33, 46), (178, 34, 38), (214, 74, 34), (40, 46, 58)
         ribs = (1.1, 1.9, 2.55, 5.2, 6.3, 7.1, 7.9, 8.8, 9.7, 10.6, 11.5, 12.3, 13.1)
 
         def scene(view, at, kind):
             d = ImageDraw.Draw(view)
             upright = kind in ("left", "right")
             if upright:
-                # The stripe from the nose, widening to the tail.
-                d.polygon([at(0.9, -0.22), at(5.2, -0.12), at(9.5, -0.06), at(13.8, 0.12), at(13.8, -0.16), at(9.5, -0.30), at(5.2, -0.32), at(0.9, -0.29)], fill=blue)
-                d.polygon([at(1.4, -0.33), at(5.2, -0.38), at(9.5, -0.36), at(13.8, -0.21), at(13.8, -0.28), at(9.5, -0.44), at(5.2, -0.45), at(1.4, -0.37)], fill=red)
-                # The tail's gold band between blue lines.
-                for low, high, tone in ((1.52, 1.98, blue), (1.56, 1.94, gold)):
-                    d.rectangle((*at(10.4, high), *at(14.6, low)), fill=tone)
+                # The wide stripe from the nose, sweeping up to the tail.
+                spots = [(0.7, -0.25, 0.02), (2.0, -0.20, 0.09), (5.2, -0.14, 0.15), (9.2, -0.10, 0.19), (11.2, 0.02, 0.22), (12.8, 0.24, 0.24), (13.9, 0.42, 0.26)]
+                for more, tone in ((0.045, red), (0.018, white), (0, dark)):
+                    d.polygon([at(x, z + w + more) for x, z, w in spots] + [at(x, z - w - more) for x, z, w in reversed(spots)], fill=tone)
                 d.polygon([at(1.0, 0.10), at(2.7, 0.33), at(2.7, 1), at(1.0, 1)], fill=(38, 40, 43))
                 d.rectangle((*at(13.3, 0.42), *at(13.9, -0.6)), fill=(150, 150, 150))
                 lines = [[at(x, 0.62), at(x, -0.8)] for x in ribs]
@@ -533,11 +551,21 @@ class X29:
                 joints(view, lines, (110, 114, 118), 105)
             else:
                 if kind == "top":
-                    d.polygon([at(1.0, -0.16), at(2.7, -0.30), at(2.7, 0.30), at(1.0, 0.16)], fill=(38, 40, 43))
-                    d.rectangle((*at(2.6, -0.34), *at(5.0, 0.34)), fill=(38, 39, 41))
+                    d.polygon([at(1.0, -0.16), at(2.8, -0.30), at(2.8, 0.30), at(1.0, 0.16)], fill=(38, 40, 43))
+                    # Red edged chevrons behind the white tip.
+                    for x, tone in ((0.80, red), (0.86, dark), (1.02, red), (1.07, (38, 40, 43))):
+                        d.polygon([at(x, 0), at(x + 0.22, 0.4), at(x + 0.40, 0.4), at(x + 0.18, 0), at(x + 0.40, -0.4), at(x + 0.22, -0.4)], fill=tone)
+                    d.rectangle((*at(2.6, -0.34), *at(4.66, 0.34)), fill=(38, 39, 41))
                     for s in (-1, 1):
                         # Walkways of the wing roots.
                         d.polygon([at(8.7, s * 0.95), at(9.35, s * 1.5), at(10.3, s * 1.5), at(10.75, s * 0.95)], fill=(176, 178, 180))
+                    # The stripe goes on behind the front edges of both wings.
+                    foreplane = lambda y: (5.98 + (y - 0.9) * 0.943, 8.10 + (y - 0.9) * 0.262)
+                    for s in (-1, 1):
+                        for low, high, tone in ((0.07, 0.29, red), (0.085, 0.275, white), (0.10, 0.26, dark)):
+                            for edges, ys in ((lambda y: self.wing(y)[1:3], (1.0, 1.62, 4.2)), (foreplane, (1.0, 2.2))):
+                                spot = lambda y, k: at(edges(y)[0] + (edges(y)[1] - edges(y)[0]) * k, s * y)
+                                d.polygon([spot(y, low) for y in ys] + [spot(y, high) for y in reversed(ys)], fill=tone)
                 d.rectangle((*at(13.3, -0.52), *at(13.9, 0.52)), fill=(150, 150, 150))
                 lines = [[at(x, -0.85), at(x, 0.85)] for x in ribs]
                 for s in (-1, 1):
@@ -554,26 +582,11 @@ class X29:
             def letters(view, at):
                 size = lambda m: int(m * kit.SCALE)
                 if upright:
-                    kit.stamp(view, "NASA", *at(13.0, 1.75), size(0.34), blue)
-                    kit.stamp(view, "X-29", *at(12.9, 1.05), size(0.28), ink)
-                    kit.stamp(view, "30003", *at(12.0, 0.78), size(0.13), ink)
+                    kit.stamp(view, "049", *at(13.05, 1.12), size(0.24), ink)
+                    kit.stamp(view, "X-29", *at(2.0, 0.045 - 0.42), size(0.17), ink)
+                    kit.stamp(view, "GRUMMAN  DARPA  NASA  USAF", *at(9.6, -0.09), size(0.15), (236, 236, 234))
                     kit.stamp(view, "RESCUE", *at(3.2, 0.16), size(0.06), (176, 150, 40))
-                    kit.star(view, *at(7.75, -0.08), size(0.18))
-                else:
-                    # Across the wing, and mirrored above: the picture is.
-                    x, y = map(int, at(9.15, 2.75))
-                    r = size(0.27)
-                    patch = Image.new("RGB", (r * 5, r * 5), white)
-                    kit.star(patch, r * 2.5, r * 2.5, r)
-                    patch = patch.crop((int(r * 0.4), int(r * 1.35), int(r * 4.6), int(r * 3.65))).rotate(90, expand=True)
-                    half = SIDE // 2
-                    view.paste(patch, (x - patch.width // 2, (2 * half - y if kind == "top" else y) - patch.height // 2))
-                    letters = Image.new("RGB", (r * 5, r * 2), white)
-                    kit.stamp(letters, "USAF" if kind == "top" else "NASA", r * 2.5, r, size(0.42), ink)
-                    letters = letters.rotate(90, expand=True)
-                    if kind == "top":
-                        letters = letters.transpose(Image.FLIP_TOP_BOTTOM)
-                    view.paste(letters, (x - letters.width // 2, (y if kind == "top" else 2 * half - y) - letters.height // 2))
+                    worm(view, at, 12.62, 1.62, 1.05, 0.27, orange, kind == "left")
             return letters
 
         return pictures(white, scene, 61)
