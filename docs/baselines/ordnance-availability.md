@@ -1413,3 +1413,23 @@ The `menus-ordnance-availability` expected line carries 7540, 29 and 351. The `a
 `test_battery_a2g.py` read 70 aircraft, 29 recovered stations, 351 tank and 396 Cheat-only placements (any weapon
 and pod count). The audit's per-aircraft checks (the extra-tank, Sparrow, R-27 and old-save cases keyed on the
 F-15C, MiG-29, Rafale, Su-27 and Su-35) read `base()`, so a variant is held to its base's expectations.
+
+
+## Four further aircraft: pins (REV-1, 2026-12-29)
+
+Measured by `--validate-ordnance` on the merged tree (this project's aircraft on upstream v0.2.3), profile
+re-imported by the program at its first start. The Su-33, X-29, Sea Harrier and X-32 join `ALL` (70 to 74), each
+with its own record. Upstream's 70 aircraft keep their totals. The runtime variants (F-35A/B/C, SR-71, F-47 and
+XR-10) have no record of their own and are not counted here.
+
+| Count | Before | Measured | Why |
+| --- | ---: | ---: | --- |
+| Aircraft | 70 | 74 | Su-33, X-29, Sea Harrier, X-32 |
+| Weapon placements | 7,540 | 7,993 | +453: Su-33 149, X-29 57, Sea Harrier 99, X-32 148 |
+| Recovered stations | 29 | 31 | the Su-33's two optional weapon rows |
+| Tank placements | 351 | 359 | Su-33 2, X-29 4, Sea Harrier 2 |
+| Designator pod placements | 121 | 131 | +10 |
+| Cheat-only placements | 396 | 422 | +26 |
+| Records | 82 / 9 | 84 / 9 | two more supported weapons |
+
+The run now prints all measured totals on one line before it compares them.

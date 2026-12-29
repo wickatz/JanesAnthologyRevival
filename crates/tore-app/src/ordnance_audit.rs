@@ -56,7 +56,8 @@ const AIRCRAFT: usize = 74;
 /// F-15C's), the three X-31 skins' one each (the X-31's) and the two F-5E skins'
 /// one each (the F-5E's emptied wing pair). Every other variant has none, as its
 /// base.
-const RECOVERED_STATIONS: usize = 29;
+/// 31 from 29 (REV-1, 2026-12-29, measured): the Su-33's two optional weapon rows.
+const RECOVERED_STATIONS: usize = 31;
 const TANK_RECORDS: usize = 9;
 /// 3,817 from 3,684: the F-16A's four wing and wingtip rows join the roster
 /// (slice F16A-4, 133 compatible supported-weapon placements: two 0x07e5 rows
@@ -229,7 +230,9 @@ const TANK_RECORDS: usize = 9;
 /// differ as their stations do (A-7A 109 from the A-7E's 87: row 6 holds the
 /// Mk 82 rack where the A-7E's has the Maverick; F/A-18C 170 from the F/A-18D's
 /// 187: its row 5 is the Maverick pair on a 0x185 mask).
-const WEAPON_PLACEMENTS: usize = 7540;
+/// 7,993 from 7,540 (REV-1, 2026-12-29, measured): the four further records join: Su-33 149,
+/// X-29 57, Sea Harrier 99 and X-32 148. Every other aircraft keeps its total.
+const WEAPON_PLACEMENTS: usize = 7993;
 /// 188 from 182: the F-16A's centreline tank row (F150.GAS or F250.GAS) plus
 /// the tank selection its two 0x07e5 wing rows accept, 6 tank placements.
 /// 192 from 188: the MiG-31 (M31-1). 201 from 192: the Mirage 2000 (M2K-1).
@@ -251,7 +254,8 @@ const WEAPON_PLACEMENTS: usize = 7540;
 /// each, the X-31 skins 1 each, the F-5E skins 5 each, the Mirage 2000 desert 7,
 /// the Rafale skins 5 each, the Su-35 Forest 8, the Su-27 snow 2 and the MiG-29
 /// snow 10, its appended centre row included).
-const TANK_PLACEMENTS: usize = 351;
+/// 359 from 351 (REV-1, 2026-12-29, measured): the Su-33 2, the X-29 4 and the Sea Harrier 2.
+const TANK_PLACEMENTS: usize = 359;
 /// Station and novelty-record pairs the Cheat loading accepts and the normal
 /// loading refuses (A2G decision 16). 182 from 174: Boulder and Moose on the
 /// F-16A's four wing and wingtip rows (slice F16A-4). 186: the MiG-31 (M31-1). 194: the Mirage 2000 (M2K-1).
@@ -278,7 +282,8 @@ const TANK_PLACEMENTS: usize = 351;
 /// loading, six more pairs.
 /// 396 from 284 (VAR-1, 2026-12-18, measured): the sixteen variants add 112
 /// Cheat-only pairs, the two novelty bombs on the rows each record takes them on.
-const NOVELTY_PLACEMENTS: usize = 396;
+/// 422 from 396 (REV-1, 2026-12-29, measured): the same four records.
+const NOVELTY_PLACEMENTS: usize = 422;
 /// Station and designator-pod pairs the normal rules accept (A2G decision 7).
 /// 67 from 65: the F-16A's two 0x07e5 wing rows carry the decoded designator
 /// bit 0x400, one pod each (slice F16A-4). 68: the MiG-31 (M31-1). 71: the Mirage 2000 (M2K-1).
@@ -308,7 +313,8 @@ const NOVELTY_PLACEMENTS: usize = 396;
 /// (83 to 81), batch B and C integration, 2026-11-16.
 /// 121 from 81 (VAR-1, 2026-12-18, measured): the sixteen variants add 40 pod
 /// placements, one on each row that carries the designator bit `0x400`.
-const POD_PLACEMENTS: usize = 121;
+/// 131 from 121 (REV-1, 2026-12-29, measured): the same four records.
+const POD_PLACEMENTS: usize = 131;
 
 pub fn validate(data: &BTreeMap<String, Vec<u8>>) -> AppResult<()> {
     if AircraftId::ALL.len() != AIRCRAFT {
@@ -760,6 +766,9 @@ pub fn validate(data: &BTreeMap<String, Vec<u8>>) -> AppResult<()> {
             tank_cases
         );
     }
+    println!(
+        "ordnance audit totals: {recovered} recovered weapon stations, {total_weapons} weapon, {total_tanks} tank, {pod_cases} designator pod and {novelty_cases} Cheat-only placements"
+    );
     if recovered != RECOVERED_STATIONS {
         return Err(format!(
             "expected {RECOVERED_STATIONS} reviewed missing weapon stations, found {recovered}"
