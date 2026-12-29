@@ -2,7 +2,7 @@
 use super::*;
 use crate::combat::{
     ballistics::{BombMotion, ReleaseState},
-    hardpoints::Rack,
+    hardpoints::{Location, Rack},
     store_sizes::{self, StoreSize},
 };
 
@@ -46,7 +46,12 @@ impl State {
                 weapon.source = format!("JETTISON-{}", store.source);
                 weapon.name.clone_from(&store.name);
                 weapon.hud_name.clone_from(&store.name);
-                weapon.shape = Some(body_shape(body));
+                // Only how it looks: a wingtip tank is a slim, finned one.
+                weapon.shape = Some(body_shape(if tank.rack.location() == Location::Wingtip {
+                    store_sizes::TIP_TANK
+                } else {
+                    body
+                }));
                 let rack = Rack {
                     location: if tank.rack.location().external()
                         && !(tank.rack.location == 0 && tank.mount[0].abs() > 1e-9)

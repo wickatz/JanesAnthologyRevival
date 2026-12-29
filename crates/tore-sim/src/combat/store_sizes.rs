@@ -136,6 +136,9 @@ pub fn tank_body(fuel_lbs: f64) -> [f64; 2] {
     [13. * scale, 2. * scale]
 }
 
+/// The F-104's 170 US gallon wingtip tank: length and diameter, feet.
+pub const TIP_TANK: [f64; 2] = [16.7, 1.55];
+
 /// A store with no listed size: length and diameter, feet (fitted).
 pub const PLAIN: [f64; 2] = [8., 0.9];
 

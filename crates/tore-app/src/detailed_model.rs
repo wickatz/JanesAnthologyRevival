@@ -501,6 +501,27 @@ impl Model {
         };
         Some([out, middle(1), middle(2)])
     }
+    /// Where the plane across `forward` cuts the model (source units): each
+    /// line's two ends, right and up, and which way its face looks.
+    pub fn section(&self, forward: f32) -> Vec<[[f32; 2]; 3]> {
+        self.carrying()
+            .filter_map(|t| {
+                let mut ends = [[0f32; 2]; 2];
+                let mut found = 0;
+                for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+                    if (a[1] < forward) != (b[1] < forward) {
+                        let share = (forward - a[1]) / (b[1] - a[1]);
+                        ends[found.min(1)] = [0, 2].map(|k| a[k] + (b[k] - a[k]) * share);
+                        found += 1;
+                    }
+                }
+                let [u, v]: [[f32; 3]; 2] =
+                    [1, 2].map(|i| std::array::from_fn(|k| t[i][k] - t[0][k]));
+                let out = [u[1] * v[2] - u[2] * v[1], u[0] * v[1] - u[1] * v[0]];
+                (found == 2).then_some([ends[0], ends[1], out])
+            })
+            .collect()
+    }
     /// The height (source units) of the underside nearest `height`, no more
     /// than `reach` away, over the point `right` and `forward`: where a pylon
     /// meets this model. Wheels, rotors and whatever shows only sometimes do

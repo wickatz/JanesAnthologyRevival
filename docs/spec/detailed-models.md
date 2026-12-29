@@ -98,3 +98,9 @@ model, leaves the imported or fitted shape.
 A fuel tank on a wingtip is the F-104's `TIPTANK`: it keeps its own size and
 closes on the detailed wingtip, as the imported F-104's own tanks do. It goes
 when the tank is dropped.
+
+A lone store on a fuselage, centreline or tunnel station lies as close to the
+detailed body as to the imported one, never inside it (`pylons::rest`, over cuts
+through the model along the store). The detailed Mi-24's missiles hang under the
+rails of its own wingtip launchers. All of this only moves the picture: stores
+still leave from the simulation's points.

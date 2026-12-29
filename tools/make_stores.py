@@ -28,6 +28,8 @@ WHITE, PALE, GREY = (206, 208, 206), (178, 182, 184), (142, 148, 152)
 STEEL, DARK, BLACK = (120, 122, 122), (62, 65, 68), (34, 35, 37)
 OLIVE, GREEN, SAND = (84, 90, 62), (98, 112, 92), (170, 160, 132)
 YELLOW, BROWN, RED = (206, 172, 40), (110, 70, 42), (170, 52, 40)
+BLUE, NAVY = (44, 82, 160), (40, 62, 84)
+BRONZE, FRENCH, TEAL = (118, 88, 52), (142, 160, 170), (62, 96, 112)
 GLASS, RADOME = (28, 30, 36), (188, 184, 168)
 BLUEGREY = (134, 146, 154)
 FRAME = (150, 155, 158)
@@ -217,6 +219,7 @@ def sizes():
     for m in re.finditer(r'\("(\w+)\.SH", real\(([\d.]+), ([\d.]+), ([\d.]+)\)\)', text):
         found[m[1]] = tuple(float(v) for v in m.groups()[1:])
     found["SNAKE"] = (7.4, 0.9, 1.27)
+    found["AAML"] = (20.0, 1.1, 4.4)  # A fictional one, drawn to the game's proportions.
     return found
 
 
@@ -290,51 +293,95 @@ def box_tail(color, start=0.86, reach=None):
     return shape
 
 
+def lattice(at, span):
+    """The R-77's four tail fins: frames of crossed blades, face on to the wind."""
+    def shape(length, r):
+        y, deep, wide = length / 2 - at * length, 0.11, 0.30
+        tip = span / 2
+        root = r * 0.9
+        for a in (45, 135, 225, 315):
+            c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+            out, side = np.array([c, 0, s]), np.array([-s, 0, c])
+            blade = lambda p, q, thick: strip(out * p[0] + side * p[1], out * q[0] + side * q[1], thick)
+
+            def strip(p, q, thick):
+                along = (q - p) / np.linalg.norm(q - p)
+                n = np.cross(along, [0, 1, 0]) * thick / 2
+                up = np.array([0, deep, 0])
+                base = np.array([0, y, 0])
+                box = [base + e + k * n + j * up for e in (p, q) for k in (-1, 1) for j in (-1, 1)]
+                for i in ((0, 1, 5, 4), (2, 3, 7, 6), (1, 3, 7, 5), (0, 2, 6, 4)):
+                    quad = [box[k] for k in i]
+                    face = np.mean(quad, 0) - np.mean(box, 0)
+                    mesh.flat(quad, BRONZE, face / np.linalg.norm(face))
+
+            start = root + 0.14
+            blade((root, 0), (start, 0), 0.10)
+            for edge in (-wide, wide):
+                blade((start, edge), (tip, edge), 0.035)
+            for end in (start, tip):
+                blade((end, -wide), (end, wide), 0.035)
+            cells = 3
+            step = (tip - start) / cells
+            for k in range(cells):
+                low = start + k * step
+                blade((low, -wide), (low + step, wide), 0.02)
+                blade((low, wide), (low + step, -wide), 0.02)
+                blade((low, 0), (low + step / 2, wide), 0.02)
+                blade((low, 0), (low + step / 2, -wide), 0.02)
+                blade((low + step / 2, wide), (low + step, 0), 0.02)
+                blade((low + step / 2, -wide), (low + step, 0), 0.02)
+    return shape
+
+
 def weapons():
     W, P, G = WHITE, PALE, GREY
     # ---- Sidewinders: canards, then wings with rollerons.
     missile("SIDEM", ("blunt", 0.62, 0.2), P, [(0.115, 0.185, 0.165, 0.187, 1.25, G), (0.79, 0.985, 0.865, 0.985, None, P)],
-            seams=(0.2, 0.23, 0.36, 0.42))
+            bands=[(2.8, 3.1, RED)], seams=(0.2, 0.23, 0.36, 0.42))
     missile("SIDEB", ("dome", 0.22, 0.2), W, [(0.10, 0.185, 0.165, 0.187, 1.25, W), (0.80, 0.985, 0.86, 0.985, None, W)],
             seams=(0.06, 0.2, 0.29, 0.42))
-    missile("AM9X", ("blunt", 0.55, 0.2), P, [(0.13, 0.17, 0.15, 0.172, 1.15, G), (0.93, 0.985, 0.955, 0.99, None, G)],
-            seams=(0.18, 0.36, 0.42))
+    missile("AM9X", ("blunt", 0.55, 0.2), P, [(0.13, 0.17, 0.15, 0.172, 1.15, G), (0.91, 0.985, 0.95, 0.99, None, G)],
+            bands=[(0.85, 1.1, BLUE)], seams=(0.18, 0.36, 0.42))
     missile("STGR", ("dome", 0.12, 0.09), OLIVE, [(0.10, 0.13, 0.11, 0.13, None, DARK), (0.95, 0.99, 0.965, 0.995, None, DARK)],
             belts=False)
     # ---- Radar missiles.
     missile("AMRAM", ("ogive", 1.7, 1.55), G, [(0.40, 0.505, 0.485, 0.505, None, G), (0.875, 0.955, 0.925, 0.965, None, G)],
             window=RADOME, seams=(0.24, 0.41, 0.8))
-    missile("SPAR", ("ogive", 1.75, 1.6), P, [(0.375, 0.50, 0.485, 0.505, None, P), (0.88, 0.985, 0.955, 0.985, 2.05, P)],
-            window=RADOME, seams=(0.25, 0.36, 0.52))
+    missile("SPAR", ("ogive", 1.75, 1.6), P, [(0.375, 0.50, 0.485, 0.505, None, P), (0.87, 0.985, 0.955, 0.985, 2.6, P)],
+            window=RADOME, bands=[(3.7, 4.3, RED), (8.0, 8.35, DARK)], seams=(0.25, 0.36, 0.52))
     missile("PHENX", ("ogive", 2.1, 1.75), W, [(0.44, 0.86, 0.80, 0.865, None, W), (0.90, 0.985, 0.93, 0.985, None, W)],
-            window=RADOME, seams=(0.22, 0.4, 0.62, 0.88))
-    missile("MICA", ("ogive", 1.35, 0.55), P, [(0.22, 0.27, 0.235, 0.27, 0.85, G), (0.37, 0.80, 0.43, 0.80, 1.05, P), (0.88, 0.97, 0.92, 0.985, None, P)],
+            window=RADOME, bands=[(3.7, 4.2, BLUE)], seams=(0.22, 0.4, 0.62, 0.88))
+    missile("MICA", ("ogive", 1.35, 0.55), FRENCH, [(0.40, 0.82, 0.45, 0.82, 1.45, TEAL), (0.865, 0.96, 0.875, 0.96, None, TEAL)],
             window=RADOME, seams=(0.3, 0.36, 0.84))
     missile("M55", ("blunt", 0.6, 0.18), P, [(0.10, 0.15, 0.12, 0.15, 1.1, DARK), (0.17, 0.225, 0.20, 0.23, 1.45, G), (0.80, 0.985, 0.93, 0.99, None, P)],
             seams=(0.24, 0.4))
-    missile("M53", ("ogive", 1.9, 1.5), W, [(0.44, 0.80, 0.70, 0.80, 1.7, W), (0.90, 0.985, 0.94, 0.985, None, W)],
+    missile("M53", ("ogive", 1.9, 1.5), FRENCH, [(0.44, 0.82, 0.60, 0.82, 1.9, TEAL), (0.865, 0.95, 0.875, 0.95, None, TEAL)],
             window=RADOME, seams=(0.24, 0.42, 0.86))
     # ---- Soviet missiles.
-    missile("APHID", ("blunt", 0.5, 0.15), W, [(0.10, 0.13, 0.11, 0.13, 0.75, W), (0.16, 0.225, 0.20, 0.23, 1.2, W), (0.76, 0.96, 0.90, 0.985, None, W)],
+    missile("APHID", ("blunt", 0.5, 0.15), W, bands=[(0.2, 0.45, RED)], wings= [(0.10, 0.13, 0.11, 0.13, 0.75, W), (0.16, 0.225, 0.20, 0.23, 1.2, W), (0.76, 0.96, 0.90, 0.985, None, W)],
             seams=(0.25, 0.42))
     for name in ("ARCHR", "AA11B"):
         missile(name, ("blunt", 0.75, 0.18), W, [(0.10, 0.125, 0.11, 0.128, 0.95, W), (0.17, 0.235, 0.205, 0.24, 1.6, W), (0.83, 0.94, 0.90, 0.95, None, W), (0.955, 0.995, 0.965, 0.995, 1.3, DARK)],
                 seams=(0.26, 0.42, 0.8))
-    missile("ALAMO", ("ogive", 2.3, 1.9), W, [(0.17, 0.20, 0.18, 0.20, 1.1, W), (0.30, 0.44, 0.40, 0.445, None, W), (0.86, 0.97, 0.92, 0.98, 2.55, W)],
+    missile("ALAMO", ("ogive", 2.3, 1.9), W, [(0.17, 0.20, 0.18, 0.20, 1.1, W), (0.415, 0.45, 0.365, 0.48, None, W), (0.77, 0.985, 0.88, 0.985, 2.75, W)],
             window=RADOME, seams=(0.27, 0.5, 0.52, 0.84))
-    missile("AMSKI", ("ogive", 1.6, 1.35), W, [(0.40, 0.76, 0.52, 0.76, 1.25, W), (0.90, 0.95, 0.915, 0.96, None, DARK)],
-            window=RADOME, seams=(0.2, 0.38, 0.85))
-    missile("ATOLL", ("dome", 0.22, 0.2), W, [(0.10, 0.185, 0.165, 0.187, 1.25, W), (0.80, 0.985, 0.86, 0.985, None, W)],
+    missile("AMSKI", ("ogive", 1.6, 1.35), W, [(0.40, 0.76, 0.52, 0.76, 1.25, W)],
+            window=RADOME, seams=(0.2, 0.38, 0.85), more=lattice(0.935, SIZE["AMSKI"][2]))
+    missile("ATOLL", ("dome", 0.22, 0.2), W, bands=[(3.2, 3.6, NAVY), (7.0, 7.25, NAVY)], wings=[(0.10, 0.185, 0.165, 0.187, 1.25, W), (0.80, 0.985, 0.86, 0.985, None, W)],
             seams=(0.06, 0.2, 0.42))
     missile("ACRID", ("ogive", 3.6, 3.0), P, [(0.21, 0.31, 0.29, 0.312, 2.3, P), (0.55, 0.88, 0.80, 0.90, None, P)],
             window=RADOME, seams=(0.33, 0.5, 0.92))
     missile("AMOS", ("ogive", 2.4, 1.9), W, [(0.40, 0.83, 0.62, 0.83, 2.0, W), (0.88, 0.97, 0.90, 0.975, None, W)],
             window=RADOME, seams=(0.26, 0.38, 0.86))
+    missile("AAML", ("ogive", 4.2, 0), P, [(0.83, 0.96, 0.89, 0.985, None, P)], [(9.2, 9.8, BLUE), (10.7, 11.3, BLUE), (19.4, 20, DARK)],
+            seams=(0.32, 0.6, 0.8), belts=False)
     # ---- Air to ground.
     missile("MAVRK", ("dome", 0.42, 0.36), P, [(0.37, 0.93, 0.83, 0.93, None, P), (0.94, 0.995, 0.95, 0.995, None, P)],
+            bands=[(2.4, 2.65, BLUE)],
             seams=(0.12, 0.33, 0.6))
-    missile("HARM", ("ogive", 1.8, 1.55), P, [(0.40, 0.58, 0.50, 0.585, None, P), (0.89, 0.985, 0.955, 0.985, 1.9, P)],
-            window=RADOME, seams=(0.2, 0.38, 0.62))
+    missile("HARM", ("ogive", 1.8, 1.55), P, [(0.40, 0.58, 0.50, 0.585, None, P), (0.86, 0.985, 0.93, 0.985, 2.6, P)],
+            window=RADOME, bands=[(8.6, 8.95, RED)], seams=(0.2, 0.38, 0.62))
 
     def scoop(length, r):  # The engine's flush intake under the body.
         y = -0.12 * length

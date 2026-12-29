@@ -520,6 +520,37 @@ impl Airframe {
             })
         })
     }
+    /// Where a round store of `radius` nearest `at` (its axis, right and up)
+    /// lies `gap` off the outside of the detailed model's body, over
+    /// `half_length` feet fore and aft of `forward`; `level` keeps it at its
+    /// distance out. Feet.
+    pub fn detailed_rest(
+        &self,
+        at: [f64; 2],
+        forward: f64,
+        [radius, gap, half_length]: [f64; 3],
+        level: bool,
+    ) -> Option<[f64; 2]> {
+        let model = self.detailed.as_ref()?;
+        let key =
+            [at[0], at[1], forward, radius, gap, half_length].map(|v| (v * 100.).round() as i64);
+        self.mounts.rest(key, || {
+            let scale = self.animation_scale();
+            let sections: Vec<_> = (-2..=2)
+                .map(|k| {
+                    let forward = forward + half_length * f64::from(k) / 2.;
+                    let mut lines = model.section(forward as f32 / scale);
+                    for line in &mut lines {
+                        for end in &mut line[..2] {
+                            *end = end.map(|v| v * scale);
+                        }
+                    }
+                    lines
+                })
+                .collect();
+            crate::pylons::rest(&sections, at, radius + gap, level)
+        })
+    }
     /// The detailed model's right wingtip near `height`, over `half_length` feet
     /// fore and aft of `forward`: how far out it is and the middle of its
     /// height and of its length, feet.

@@ -1513,6 +1513,8 @@ AIRCRAFT = {
         "skins": ["tfs_a313_t.jpg"],
         # Second skins in the very place of the flaps.
         "drop": ["node6_*", "node299_*", "node302_*", "node305_*", "node308_*"],
+        # The left flaps' second skin is in one piece with an engine.
+        "cut": [(["node2_*"], (-1.1, -18.1, -1.5), (3.6, -3.0, 0.6))],
         "skin_files": ["Models/tfs_a313_t.jpg"],
         "fit": (87, -133, 115, -21),
         "scale": 4.921,

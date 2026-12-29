@@ -39,10 +39,11 @@
 use crate::{aircraft::Airframe, detailed_model::Model, render_snapshot::CombatArt};
 use std::collections::HashMap;
 use std::sync::Mutex;
+use tore_formats::aircraft::AircraftId;
 use tore_formats::shape::Shape;
 use tore_sim::attitude::{Basis, Vector};
 use tore_sim::combat::hardpoints::{
-    Location, PylonPlace, SHOULDER_OUT, rack_group, shoulder, shoulder_rise,
+    Location, PylonPlace, RAIL_DEPTH, SHOULDER_OUT, rack_group, shoulder, shoulder_rise,
 };
 use tore_sim::combat::store_sizes::StoreSize;
 use tore_world::snapshot::{StoreLook, StorePose};
@@ -86,6 +87,7 @@ pub struct MountCache {
     undersides: Mutex<HashMap<[i64; 4], Option<f64>>>,
     edges: Mutex<HashMap<[i64; 4], Option<[f64; 3]>>>,
     detailed: Mutex<HashMap<[i64; 4], Option<[f64; 2]>>>,
+    rests: Mutex<HashMap<[i64; 6], Option<[f64; 2]>>>,
 }
 
 impl MountCache {
@@ -114,6 +116,16 @@ impl MountCache {
         }
         let found = find();
         if let Ok(mut m) = self.detailed.lock() {
+            m.insert(key, found);
+        }
+        found
+    }
+    pub fn rest(&self, key: [i64; 6], find: impl FnOnce() -> Option<[f64; 2]>) -> Option<[f64; 2]> {
+        if let Some(found) = self.rests.lock().ok().and_then(|m| m.get(&key).copied()) {
+            return found;
+        }
+        let found = find();
+        if let Ok(mut m) = self.rests.lock() {
             m.insert(key, found);
         }
         found
@@ -294,15 +306,28 @@ pub fn vertices<'a>(
         // wing. A picture only: releases still start at the simulated point.
         let outside = matches!(
             store.rack.location(),
-            Location::Wing | Location::Separate | Location::Fuselage | Location::Centerline
+            Location::Wing
+                | Location::Separate
+                | Location::Fuselage
+                | Location::Centerline
+                | Location::Tunnel
         );
+        // The detailed Mi-24 has its own launchers at the ends of its wings.
+        let launcher = moved.filter(|a| {
+            a.profile.id == AircraftId::Mi24 && store.rack.location() == Location::Wing
+        });
         let seat = |pylon: &PylonPlace| {
             if let (Some(a), Location::Wingtip) = (moved, store.rack.location()) {
                 return (detailed_tip_shift(a, pylon, &dims, tip_tank), 0.);
             }
-            moved
-                .filter(|_| outside)
-                .map_or(([0.; 3], 0.), |a| detailed_shift(a, pylon, &dims, size))
+            if launcher.is_some() {
+                return (hind_launcher_shift(pylon, &dims), 0.);
+            }
+            moved.filter(|_| outside).map_or(([0.; 3], 0.), |a| {
+                body_shift(a, pylon, &dims, store.rack.location())
+                    .map(|shift| (shift, 0.))
+                    .unwrap_or_else(|| detailed_shift(a, pylon, &dims, size))
+            })
         };
         // Each pylon once, with what it carries.
         let mut drawn: Vec<&PylonPlace> = Vec::new();
@@ -322,6 +347,25 @@ pub fn vertices<'a>(
             {
                 drawn.push(&place.pylon);
                 let (shift, drop) = seat(&place.pylon);
+                if launcher.is_some() {
+                    // A shoe under the launcher holds the missiles beside it.
+                    let p: Vector = std::array::from_fn(|i| place.pylon.point[i] + shift[i]);
+                    let width = if place.pylon.slots.len() >= 2 {
+                        2. * shoulder(size) + 0.3
+                    } else {
+                        0.4
+                    };
+                    block(
+                        out,
+                        parts,
+                        "LAUNCHER",
+                        &at,
+                        [p[0], p[1] + dims.top + HIND_SHOE / 2., HIND_LAUNCHER[2]],
+                        [width, HIND_SHOE, 2.2],
+                        PYLON,
+                    );
+                    continue;
+                }
                 let foot = place.pylon.point[1] + dims.top + FOOT;
                 hanger(
                     out,
@@ -420,7 +464,12 @@ fn nearest(palette: &[[u8; 3]; 256], color: [f32; 3]) -> usize {
 const TANK_PART: [f64; 2] = [13., 2.];
 
 /// The F-104's 170 US gallon wingtip tank, `TIPTANK`, length and diameter.
-const TIP_TANK: [f64; 2] = [16.7, 1.55];
+const TIP_TANK: [f64; 2] = tore_sim::combat::store_sizes::TIP_TANK;
+/// The middle of the detailed Mi-24's right wingtip launcher, at the bottom
+/// of its rails: feet right, up and forward.
+const HIND_LAUNCHER: Vector = [12.25, -6.51, -5.14];
+/// How deep the shoe between those rails and the missiles is, feet.
+const HIND_SHOE: f64 = 0.1;
 /// How far its middle is ahead of the wingtip's, as on the imported F-104.
 const TIP_TANK_AHEAD: f64 = 0.7;
 
@@ -443,7 +492,8 @@ fn pod_part(body: [f64; 2]) -> Option<&'static str> {
 
 /// The stores model's part for a jettisoned body: a pod's, or a tank.
 pub(crate) fn round_part(body: [f64; 2]) -> &'static str {
-    pod_part(body).unwrap_or("TANK")
+    let tip = (0..2).all(|i| (TIP_TANK[i] - body[i]).abs() < 1e-4);
+    pod_part(body).unwrap_or(if tip { "TIPTANK" } else { "TANK" })
 }
 
 /// A store as its part of the stores model, along `basis` with its origin at
@@ -461,6 +511,8 @@ pub(crate) fn detailed(
     let own = match name {
         "TANK" => TANK_PART,
         "LAU61" => tore_world::snapshot::pod_body("LAU61.JT"),
+        // A fictional missile, drawn 20 ft long: it takes the game's length.
+        "AAML.SH" => [20., 20. * dims.diameter / dims.length],
         _ => [dims.length, dims.diameter],
     };
     let along = dims.length / own[0];
@@ -650,6 +702,115 @@ fn detailed_shift(
         }
     }
     ([x - p[0], height - surface, along], drop)
+}
+
+/// How far to move a body store, feet right, up and forward, so that it lies
+/// as close to the detailed model's body as to the imported one. `None` for
+/// several stores on one pylon or a real pylon's depth: those hang as a
+/// wing's do ([`detailed_shift`]).
+fn body_shift(
+    airframe: &Airframe,
+    pylon: &PylonPlace,
+    dims: &Dims,
+    location: Location,
+) -> Option<Vector> {
+    if !matches!(
+        location,
+        Location::Fuselage | Location::Centerline | Location::Tunnel
+    ) || pylon.slots.len() != 1
+    {
+        return None;
+    }
+    let p = pylon.point;
+    let lugs = p[1] + dims.top;
+    let middle = p[2] + dims.middle;
+    let (_, surface) = hanger_attachment(airframe, p[0], middle, p[2], lugs);
+    let gap = surface.map_or(RAIL_DEPTH, |h| h - lugs);
+    if gap > 0.6 {
+        return None;
+    }
+    let axis = [p[0], lugs - dims.radius];
+    let level = location != Location::Fuselage || p[0].abs() < 0.5;
+    let size = [dims.radius, gap.clamp(0.04, RAIL_DEPTH), 0.3 * dims.length];
+    airframe
+        .detailed_rest(axis, middle, size, level)
+        .map(|[right, up]| [right - axis[0], up - axis[1], 0.])
+}
+
+/// The place nearest `at` (right and up, feet) where a circle of `radius`
+/// touches the outside of a body cut into `sections`: each line's two ends and
+/// which way it looks. `level` only moves it up and down. `None` when there is
+/// no such place within 4 ft up or down and 2.5 ft sideways.
+pub(crate) fn rest(
+    sections: &[Vec<[[f32; 2]; 3]>],
+    at: [f64; 2],
+    radius: f64,
+    level: bool,
+) -> Option<[f64; 2]> {
+    const STEP: f64 = 0.05;
+    let near = [2.5 + radius + STEP, 4. + radius + STEP];
+    let lines: Vec<Vec<[[f64; 2]; 3]>> = sections
+        .iter()
+        .map(|lines| {
+            lines
+                .iter()
+                .map(|line| line.map(|p| p.map(f64::from)))
+                .filter(|[a, b, _]| {
+                    a[0].min(b[0]) < at[0] + near[0]
+                        && a[0].max(b[0]) > at[0] - near[0]
+                        && a[1].min(b[1]) < at[1] + near[1]
+                        // Deeper, so that a body reaching far down is seen.
+                        && a[1].max(b[1]) > at[1] - near[1] - 4.
+                })
+                .collect()
+        })
+        .collect();
+    // How far it is from the nearest surface; `None` with the body under it.
+    let clear = |x: f64, y: f64| -> Option<f64> {
+        let mut nearest = f64::MAX;
+        for [a, b, out] in lines.iter().flatten() {
+            let d = [b[0] - a[0], b[1] - a[1]];
+            if out[1] < 0. && (a[0] < x) != (b[0] < x) && a[1] + d[1] * (x - a[0]) / d[0] < y {
+                return None;
+            }
+            let long = d[0] * d[0] + d[1] * d[1];
+            let t = if long > 0. {
+                (((x - a[0]) * d[0] + (y - a[1]) * d[1]) / long).clamp(0., 1.)
+            } else {
+                0.
+            };
+            nearest = nearest.min((a[0] + d[0] * t - x).hypot(a[1] + d[1] * t - y));
+        }
+        Some(nearest)
+    };
+    // One that starts inside the body comes out below it, not up beside it.
+    let highest = clear(at[0], at[1]).map_or(at[1], |_| f64::MAX);
+    let sideways = if level { 0 } else { (2.5 / STEP) as i32 };
+    let upright = (4. / STEP) as i32;
+    let mut tries: Vec<[f64; 2]> = (-sideways..=sideways)
+        .flat_map(|x| (-upright..=upright).map(move |y| [x, y].map(|v| f64::from(v) * STEP)))
+        .collect();
+    // Rather up or down than sideways: it hangs from the body.
+    let cost = |[x, y]: &[f64; 2]| (2.5 * x).hypot(*y);
+    tries.sort_by(|a, b| cost(a).total_cmp(&cost(b)));
+    tries
+        .into_iter()
+        .map(|[x, y]| [at[0] + x, at[1] + y])
+        .find(|[x, y]| {
+            *y <= highest
+                && clear(*x, *y).is_some_and(|d| d >= radius - 1e-6 && d <= radius + 1.5 * STEP)
+        })
+}
+
+/// How far the detailed Mi-24's missiles move, feet right, up and forward, to
+/// hang under the rails of its own wingtip launcher.
+fn hind_launcher_shift(pylon: &PylonPlace, dims: &Dims) -> Vector {
+    let p = pylon.point;
+    [
+        HIND_LAUNCHER[0] * p[0].signum() - p[0],
+        HIND_LAUNCHER[1] - HIND_SHOE - dims.top - p[1],
+        HIND_LAUNCHER[2] - p[2] - dims.middle,
+    ]
 }
 
 /// How far a wingtip store moves, feet right, up and forward, so that its body
@@ -1736,5 +1897,36 @@ mod tests {
             &palette,
         );
         assert!(weapon.chunks_exact(10).any(|v| v[9] == 1.));
+    }
+    #[test]
+    fn a_body_store_comes_to_rest_against_the_outside_of_a_body() {
+        // A box 6 ft wide from 0 down to -4, its faces looking out, with a
+        // duct inside that a store must not hang in.
+        let line = |a: [f32; 2], b: [f32; 2], out: [f32; 2]| [a, b, out];
+        let body = vec![
+            line([-3., -4.], [3., -4.], [0., -1.]),
+            line([3., -4.], [3., 0.], [1., 0.]),
+            line([3., 0.], [-3., 0.], [0., 1.]),
+            line([-3., 0.], [-3., -4.], [-1., 0.]),
+            line([1., -1.], [2.9, -1.], [0., -1.]),
+        ];
+        let sections = [body];
+        // Too low goes up, inside comes down, and beside stays beside.
+        for (at, level, expected) in [
+            ([0., -6.], true, [0., -4.5]),
+            ([2., -2.], false, [2., -4.5]),
+            ([4.2, -2.], false, [3.5, -2.]),
+        ] {
+            let found = rest(&sections, at, 0.5, level).unwrap();
+            for k in 0..2 {
+                assert!((found[k] - expected[k]).abs() < 0.08, "{at:?}: {found:?}");
+            }
+        }
+        assert_eq!(rest(&sections, [0., -9.5], 0.5, true), None);
+    }
+    #[test]
+    fn a_dropped_wingtip_tank_keeps_its_fins() {
+        assert_eq!(round_part(TIP_TANK), "TIPTANK");
+        assert_eq!(round_part([13., 2.]), "TANK");
     }
 }
