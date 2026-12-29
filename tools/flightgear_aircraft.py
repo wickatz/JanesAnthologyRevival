@@ -247,10 +247,10 @@ def av8_shape(names, points):
 
 def fa2_nose(x):
     """The Sea Harrier FA2's nose: half width, bottom and top at `x`, metres
-    aft. The radome is full for most of its length, blunt and a little drooped."""
+    aft. The radome is a short, full cone with rounded sides."""
     s = np.clip((-16.87 - x) / 1.42, 0, 1)
-    round_ = (1 - s**2.2) ** 0.6
-    middle = -6.275 - 0.13 * s**1.5
+    round_ = (1 - s**2) ** 0.75
+    middle = -6.275 - 0.01 * s
     aft = np.array([-16.87, -16.50, -16.00, -15.50])
     behind = [np.interp(x, aft, v) for v in ((0.445, 0.455, 0.475, 0.480), (-6.785, -6.780, -6.770, -6.750), (-5.765, -5.690, -5.600, -5.550))]
     ahead = 0.445 * round_, middle - 0.51 * round_, middle + 0.51 * round_
@@ -304,7 +304,7 @@ def seah_paint(image):
     green = (p[..., 1] - blue > 25) & (p[..., 1] >= red - 12)
     yellow = (red - blue > 60) & (p[..., 1] - blue > 60)
     plain = (spread < 22) & (level > 105) & (level < 190)
-    base = np.array([112, 119, 126.0])
+    base = np.array([105, 114, 118.0])
     shade = np.where(green, level / 65, level / 139)[..., None].clip(0.55, 1.12)
     out = np.where((green | yellow | plain)[..., None], base * np.where(yellow[..., None], 1, shade), p)
     # Markings toned down.
@@ -330,11 +330,29 @@ def seah_paint(image):
         over(box)
     near = np.asarray(Image.fromarray(red - blue > 25).convert("L").filter(ImageFilter.MaxFilter(7))) > 0
     over((360, 985, 492, 1262), near)
+    # The bright markings give way to the small pale ones of the 1990s.
+    marked = Image.fromarray(hot | cold).convert("L").filter(ImageFilter.MaxFilter(9))
+    marked = np.asarray(marked) > 0
+    places = ((124, 778), (724, 778), (146, 1229), (705, 1229), (904, 812), (1324, 812))
+    for x, y in places:
+        over((x - 48, y - 48, x + 48, y + 48), marked)
+    over((900, 600, 1130, 668), marked)
+    # The radome is dark.
+    for box in ((1164, 2, 1300, 80), (1264, 48, 1400, 128)):
+        x0, y0, x1, y1 = (int(v * k) for v in box)
+        out[y0:y1, x0:x1] = (54, 57, 62)
     image = Image.fromarray(out.clip(0, 255).astype(np.uint8))
     draw = ImageDraw.Draw(image)
-    font = ImageFont.load_default(20 * k)
-    for x, y in ((315, 86), (1090, 306)):
-        draw.text((x * k, y * k), "ROYAL NAVY", font=font, fill=(48, 52, 58), anchor="mm")
+    for n, (x, y) in enumerate(places):
+        size = 14 if n > 3 else 24
+        for share, tone in ((1, (104, 128, 160)), (0.42, (176, 128, 132))):
+            q = size * share
+            draw.ellipse([v * k for v in (x - q, y - q, x + q, y + q)], fill=tone)
+    pale = (196, 201, 203)
+    for text, high, spots in (("ROYAL NAVY", 14, ((950, 655), (1089, 655))), ("713", 24, ((968, 112), (440, 335)))):
+        font = ImageFont.load_default(high * k)
+        for x, y in spots:
+            draw.text((x * k, y * k), text, font=font, fill=pale, anchor="mm")
     return image
 
 
