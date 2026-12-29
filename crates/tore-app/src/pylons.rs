@@ -367,6 +367,12 @@ pub fn vertices<'a>(
                     continue;
                 }
                 let foot = place.pylon.point[1] + dims.top + FOOT;
+                // Where a store hangs under a thin wing root, the rail's top
+                // would come out above it.
+                let rail_in = match moved.map(|a| a.profile.id) {
+                    Some(AircraftId::Mig23 | AircraftId::Ah64 | AircraftId::Av8) => 0.1,
+                    _ => RAIL_IN,
+                };
                 let close = moved
                     .and_then(|a| body_shift(a, &place.pylon, &dims, store.rack.location()))
                     .is_some();
@@ -378,7 +384,7 @@ pub fn vertices<'a>(
                         let low = match (p[1] <= foot, close) {
                             (true, _) => drop,
                             // Up into a rounder body than the imported one.
-                            (false, true) => -RAIL_IN,
+                            (false, true) => -rail_in,
                             (false, false) => 0.,
                         };
                         // A short rail, so that neither end stands clear of it.
@@ -757,7 +763,7 @@ fn body_shift(
         .detailed_rest(axis, middle, size, level)
         .map(|[right, up]| {
             // The F-104's belly tank ends just ahead of the fin under its tail.
-            let tank = airframe.profile.id == AircraftId::F104 && dims.length > 12.5;
+            let tank = airframe.profile.id == AircraftId::F104 && dims.radius > 0.6;
             let along = if tank && level { 0.9 } else { 0. };
             [right - axis[0], up - axis[1], along]
         })
