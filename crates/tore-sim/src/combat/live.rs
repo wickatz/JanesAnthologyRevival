@@ -928,6 +928,7 @@ impl Configuration {
                 AircraftId::B747 => false,
                 AircraftId::A310 => false,
                 AircraftId::Su33 => ["AA11.JT", "AA12.JT", "GSH301.JT"].contains(&name),
+                AircraftId::F117 => ["PAVEWA3.JT"].contains(&name),
             };
             if weapon.movement.acceleration > i32::MAX / 256
                 || weapon.movement.deceleration > i32::MAX / 256

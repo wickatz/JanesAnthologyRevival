@@ -14,6 +14,7 @@ enum Part {
     Brake,
     Hook,
     Rudder,
+    Bay,
 }
 struct Spec {
     code: usize,
@@ -206,6 +207,13 @@ fn specification(id: Id) -> Option<Spec> {
                     (0x44ac, Part::Gear, 8),
                     (0x44b8, Part::Hook, 1),
                 ],
+                1. / 3.,
+            ),
+            Id::F117 => (
+                15470,
+                207,
+                &[0x4c56, 0x4c5c],
+                &[(0x4c56, Part::Bay, 5), (0x4c5c, Part::Gear, 31)],
                 1. / 3.,
             ),
             _ => return None,
@@ -714,6 +722,7 @@ impl Rig {
                     Part::Hook => state.hook,
                     Part::Flame => state.exhaust,
                     Part::Rudder => 1.,
+                    Part::Bay => state.bay,
                 };
                 return (fraction <= 0.).then_some(face);
             }
@@ -757,6 +766,12 @@ impl Rig {
                         [1., 0., 0.],
                         (1. - state.hook) * 1.2,
                     );
+                }
+                // The original's open doors stand while the bay is not shut.
+                Part::Bay => {
+                    if state.bay <= 0. {
+                        return None;
+                    }
                 }
                 Part::Rudder => {
                     crate::additional_animation::turn(

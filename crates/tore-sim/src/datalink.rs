@@ -24,7 +24,7 @@ pub mod sort;
 /// aircraft does not compile until it says whether it has one).
 ///
 /// The fourteen original selectable aircraft all have a radar. Of the
-/// variety import's aircraft, the C-130, V-22, Mi-24, CH-47, MiG-17F, 747
+/// variety import's aircraft, the C-130, V-22, Mi-24, CH-47, MiG-17F, F-117A, 747
 /// and A310 have none (docs/formats/aircraft-variety.md); they stay linked,
 /// and their players see no link cues on displays they do not have.
 pub fn has_radar(id: AircraftId) -> bool {
@@ -50,10 +50,10 @@ mod tests {
     }
 
     #[test]
-    fn the_aircraft_without_a_radar_are_the_seven_variety_types() {
+    fn the_aircraft_without_a_radar_are_the_eight_variety_types() {
         // The sensor summary of the imported data lists a radar for each of
         // the fourteen original selectable aircraft; the variety import
-        // installs none on seven of its types.
+        // installs none on eight of its types.
         let without: Vec<AircraftId> = AircraftId::SELECTABLE
             .into_iter()
             .filter(|id| !has_radar(*id))
@@ -68,6 +68,7 @@ mod tests {
                 AircraftId::Mig17,
                 AircraftId::B747,
                 AircraftId::A310,
+                AircraftId::F117,
             ]
         );
         assert!(AircraftId::SELECTABLE[..14].iter().all(|id| has_radar(*id)));
