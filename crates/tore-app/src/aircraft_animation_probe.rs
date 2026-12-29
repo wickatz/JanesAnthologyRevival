@@ -326,16 +326,18 @@ fn moving_parts(airframe: &Airframe, neutral: &State, out: &Path) -> AppResult<(
                 (format!("nacelles {:.1} degrees", s.nacelle_degrees()), s)
             })
             .into(),
-        AircraftId::Av8 | AircraftId::Yak141 | AircraftId::SeaHarrier => [0., 90., 100.]
-            .map(|degrees| {
-                let mut s = neutral.clone();
-                // The nozzles' full travel (the PT's stop, 100 degrees).
-                s.lift_controls.vector_pitch_actual = 1.;
-                let range = s.nozzle_degrees().max(1.);
-                s.lift_controls.vector_pitch_actual = degrees / range;
-                (format!("nozzles {:.1} degrees", s.nozzle_degrees()), s)
-            })
-            .into(),
+        AircraftId::Av8 | AircraftId::Yak141 | AircraftId::SeaHarrier | AircraftId::X32 => {
+            [0., 90., 100.]
+                .map(|degrees| {
+                    let mut s = neutral.clone();
+                    // The nozzles' full travel (the PT's stop, 100 degrees).
+                    s.lift_controls.vector_pitch_actual = 1.;
+                    let range = s.nozzle_degrees().max(1.);
+                    s.lift_controls.vector_pitch_actual = degrees / range;
+                    (format!("nozzles {:.1} degrees", s.nozzle_degrees()), s)
+                })
+                .into()
+        }
         AircraftId::Ah64 | AircraftId::Mi24 | AircraftId::Ch47 => {
             let limit = if id == AircraftId::Ch47 {
                 TANDEM_TILT_LIMIT

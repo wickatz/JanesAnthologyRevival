@@ -242,6 +242,17 @@ fn specification(id: Id) -> Option<Spec> {
                 &[(0x53f0, Part::Gear, 12)],
                 1. / 3.,
             ),
+            Id::X32 => (
+                18150,
+                154,
+                &[0x56b0, 0x56b6, 0x56c2, 0x56ce, 0x56d4],
+                &[
+                    (0x56b0, Part::Flame, 8),
+                    (0x56b6, Part::Brake, 6),
+                    (0x56c2, Part::Gear, 30),
+                ],
+                1. / 3.,
+            ),
             _ => return None,
         };
     Some(Spec {

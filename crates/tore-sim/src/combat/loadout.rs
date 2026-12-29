@@ -815,6 +815,7 @@ pub const SUPPORTED_WEAPONS: &[&str] = &[
     "GSH30.JT",
     "SUU16.JT",
     "ADEN.JT",
+    "GAU13.JT",
     "T12_4.JT",
     "T30_1.JT",
     // A2G round, X1: free-fall, retarded and pack bombs, cluster bombs and

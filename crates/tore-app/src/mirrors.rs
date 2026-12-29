@@ -305,7 +305,7 @@ mod tests {
         // flat mirror fill.
         for id in [
             F16C, F22, F22n, Faxx, X31, Mig17, Mig21, C130, Ac130, E3, Il76, E2, V22, Ah64, Ch47,
-            B747, A310, F117, B2,
+            B747, A310, F117, B2, X32,
         ] {
             assert!(seeds(id).is_none(), "{id:?}");
         }

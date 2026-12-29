@@ -56,6 +56,7 @@ impl VarietyFlightModel {
             B2 => ("B-2", "B2.SH"),
             X29 => ("X-29", "F29.SH"),
             SeaHarrier => ("Sea Harrier", "SEAH.SH"),
+            X32 => ("ASTOVL", "AST.SH"),
             _ => return None,
         })
     }
@@ -104,6 +105,7 @@ impl VarietyFlightModel {
             B2 => 11.,
             X29 => 9.,
             SeaHarrier => 7.,
+            X32 => 13. / 3.,
             _ => unreachable!("registered variety identity"),
         };
         let tuning = Tuning {

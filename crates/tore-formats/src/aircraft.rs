@@ -231,6 +231,7 @@ pub enum AircraftId {
     B2,
     X29,
     SeaHarrier,
+    X32,
 }
 impl AircraftId {
     /// Retail donor for an opinionated runtime variant.
@@ -244,7 +245,7 @@ impl AircraftId {
             self.pt()
         }
     }
-    pub const SELECTABLE: [Self; 42] = [
+    pub const SELECTABLE: [Self; 43] = [
         Self::F18,
         Self::Rafale,
         Self::F14,
@@ -287,6 +288,7 @@ impl AircraftId {
         Self::B2,
         Self::X29,
         Self::SeaHarrier,
+        Self::X32,
     ];
     /// Whether the AI can fly this aircraft in a mission (`opinionated`, agent
     /// decision 2026-10-08, revised 2026-10-12). Every selectable aircraft is
@@ -312,6 +314,7 @@ impl AircraftId {
                 | Self::Mi24
                 | Self::Ch47
                 | Self::SeaHarrier
+                | Self::X32
         )
     }
     /// The aircraft is a helicopter (the AH-64, Mi-24 or CH-47), as the
@@ -321,7 +324,7 @@ impl AircraftId {
         matches!(self, Self::Ah64 | Self::Mi24 | Self::Ch47)
     }
     /// Retail import identities. Runtime variants reuse these dependencies.
-    pub const ALL: [Self; 41] = [
+    pub const ALL: [Self; 42] = [
         Self::F18,
         Self::Rafale,
         Self::F14,
@@ -363,6 +366,7 @@ impl AircraftId {
         Self::B2,
         Self::X29,
         Self::SeaHarrier,
+        Self::X32,
     ];
     pub fn parse(name: &str) -> Result<Self> {
         match name.to_ascii_lowercase().as_str() {
@@ -408,8 +412,9 @@ impl AircraftId {
             "b2" | "b2.pt" => Ok(Self::B2),
             "x29" | "f29.pt" => Ok(Self::X29),
             "seahar" | "seahar.pt" => Ok(Self::SeaHarrier),
+            "x32" | "astovl.pt" => Ok(Self::X32),
             _ => Err(invalid(
-                "supported aircraft: f18, rafale, f14, a4e, x31, mig29, su27, mig21, su25, mig23, su35, f22, f22n, faxx, c130, ac130, e3, il76, e2, av8, yak141, v22, ah64, mi24, ch47, mig17, f4b, f4j, f4e, f4g, a7, f15, f16c, f104, a10, b747, a310, su33, f117, b2, x29, seahar",
+                "supported aircraft: f18, rafale, f14, a4e, x31, mig29, su27, mig21, su25, mig23, su35, f22, f22n, faxx, c130, ac130, e3, il76, e2, av8, yak141, v22, ah64, mi24, ch47, mig17, f4b, f4j, f4e, f4g, a7, f15, f16c, f104, a10, b747, a310, su33, f117, b2, x29, seahar, x32",
             )),
         }
     }
@@ -456,6 +461,7 @@ impl AircraftId {
             Self::B2 => "B2.PT",
             Self::X29 => "F29.PT",
             Self::SeaHarrier => "SEAHAR.PT",
+            Self::X32 => "ASTOVL.PT",
         }
     }
     pub fn hud(self) -> &'static str {
@@ -501,6 +507,7 @@ impl AircraftId {
             Self::B2 => "B2.HUD",
             Self::X29 => "F29.HUD",
             Self::SeaHarrier => "SEAHAR_C.HUD",
+            Self::X32 => "ASTOVL.HUD",
         }
     }
     pub fn stem(self) -> &'static str {
@@ -546,6 +553,7 @@ impl AircraftId {
             Self::B2 => "B2",
             Self::X29 => "F29",
             Self::SeaHarrier => "SEAH",
+            Self::X32 => "AST",
         }
     }
     pub fn cockpit_stem(self) -> &'static str {
@@ -587,6 +595,7 @@ impl AircraftId {
             Self::B2 => "B2",
             Self::X29 => "F29",
             Self::SeaHarrier => "SEA",
+            Self::X32 => "AST",
             _ => self.stem(),
         }
     }
@@ -637,6 +646,7 @@ impl AircraftId {
             Self::B2 => "~B2H.PIC",
             Self::X29 => "~F29H.PIC",
             Self::SeaHarrier => "~SEAH.PIC",
+            Self::X32 => "~ASTH.PIC",
         }
     }
     /// Compact identity for lobby columns and server seat logs.
@@ -698,6 +708,7 @@ impl AircraftId {
             Self::B2 => "B-2 Spirit",
             Self::X29 => "X-29 FSW",
             Self::SeaHarrier => "Sea Harrier FRS.2",
+            Self::X32 => "X-32 ASTOVL",
         }
     }
     /// Exact reviewed short/long retail names, absent for the original loose fixtures.
@@ -743,6 +754,7 @@ impl AircraftId {
             Self::B2 => Some(("B-2", "B- 2 Spirit")),
             Self::X29 => Some(("X-29", "X-29 FSW")),
             Self::SeaHarrier => Some(("Sea Harrier", "Sea Harrier FRS.2")),
+            Self::X32 => Some(("ASTOVL", "X-32 ASTOVL")),
             _ => None,
         }
     }
@@ -791,6 +803,7 @@ impl AircraftId {
             Self::B2 => Some("F18R.SEE"),
             Self::X29 => Some("F18R.SEE"),
             Self::SeaHarrier => Some("SEAHARR.SEE"),
+            Self::X32 => Some("F18R.SEE"),
         }
     }
     /// Primary installed gun. Multi-gun identities expose every type in `guns`.
@@ -858,12 +871,13 @@ impl AircraftId {
             Self::B2 => &[],
             Self::X29 => &["M61.JT"],
             Self::SeaHarrier => &["ADEN.JT"],
+            Self::X32 => &["GAU13.JT"],
         }
     }
     /// Reviewed optional left, centre and right cockpit overlays.
     pub fn cockpit_overlays(self) -> [Option<String>; 3] {
         let available = match self.cockpit_stem() {
-            "AC130" | "M17" | "F16" | "F31" | "M21" | "F22" | "F117" | "B2" => [false; 3],
+            "AC130" | "M17" | "F16" | "F31" | "M21" | "F22" | "F117" | "B2" | "AST" => [false; 3],
             "SU33" | "Y141" | "F104" => [true, false, true],
             _ => [true; 3],
         };
@@ -957,6 +971,7 @@ impl Aircraft {
             AircraftId::B2 => 660,
             AircraftId::X29 => 612,
             AircraftId::SeaHarrier => 612,
+            AircraftId::X32 => 660,
             _ => 660,
         };
         if object["structType"].number()? != 5 || object["typeSize"].number()? != size {
@@ -1511,7 +1526,10 @@ mod tests {
             .into_iter()
             .filter(|id| id.is_powered_lift())
             .collect();
-        assert_eq!(hovering, [Av8, Yak141, V22, Ah64, Mi24, Ch47, SeaHarrier]);
+        assert_eq!(
+            hovering,
+            [Av8, Yak141, V22, Ah64, Mi24, Ch47, SeaHarrier, X32]
+        );
     }
     #[test]
     fn concept_selection_is_distinct_from_its_retail_dependency() {
@@ -1772,6 +1790,7 @@ mod profile_tests {
                 "Sea Harrier FRS.2",
                 612,
             ),
+            (AircraftId::X32, "ASTOVL", "X-32 ASTOVL", 660),
         ] {
             let text = fixture()
                 .replace("F18.PT", id.pt())

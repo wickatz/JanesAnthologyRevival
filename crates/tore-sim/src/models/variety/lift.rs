@@ -359,7 +359,7 @@ impl PoweredLift {
     pub fn for_aircraft(a: &Aircraft, c: &Configuration) -> Option<Self> {
         use AircraftId::*;
         let kind = match a.id {
-            Av8 | Yak141 | SeaHarrier => LiftKind::VectorJet,
+            Av8 | Yak141 | SeaHarrier | X32 => LiftKind::VectorJet,
             V22 => LiftKind::Tiltrotor,
             Ah64 | Mi24 | Ch47 => LiftKind::Helicopter,
             _ => return None,
@@ -380,6 +380,7 @@ fn body(id: AircraftId) -> Option<BodyParameters> {
     let radii_of_gyration_ft = match id {
         Av8 => [4.5, 8.5, 9.5],
         SeaHarrier => [4.3, 8.3, 9.2],
+        X32 => [4.7, 10., 11.],
         Yak141 => [4.5, 11., 12.],
         V22 => [9., 10., 12.5],
         Ah64 => [3.2, 8.5, 8.3],
@@ -670,6 +671,12 @@ fn jet(a: &Aircraft) -> Option<JetParameters> {
         // with 9.5 percent to spare, and a full weapon load takes the hover
         // away. The outriggers of the shape stand 12 ft out.
         SeaHarrier => (0.92, None, 25.25, 9., 12.),
+        // The span is the shape's. Fit: no lift engine is recorded, so the
+        // PT's whole 23,000 lbf dry thrust turns, which hovers the clean
+        // aircraft with full internal fuel (22,350 lb) with 3 percent to
+        // spare. The shape's wheels stand close together; the track is
+        // widened so that it does not tip on landing.
+        X32 => (1., None, 32.7, 10., 5.),
         Yak141 => (
             0.92,
             Some(LiftEngines {
@@ -766,7 +773,7 @@ fn targets(id: AircraftId) -> Option<HandlingTargets> {
     use AircraftId::*;
     let hover_rates_degrees_per_second = match id {
         // PT `puffRot` maxima.
-        Av8 | Yak141 | SeaHarrier => [50., 20., 20.],
+        Av8 | Yak141 | SeaHarrier | X32 => [50., 20., 20.],
         V22 => [45., 30., 30.],
         // PT roll and yaw, pitch Fit.
         Ah64 => [90., 45., 90.],
