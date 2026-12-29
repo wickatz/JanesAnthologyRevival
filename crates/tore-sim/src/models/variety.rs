@@ -53,6 +53,7 @@ impl VarietyFlightModel {
             A310 => ("A310", "A310.SH"),
             Su33 => ("Su-33", "SU27C.SH"),
             F117 => ("F-117", "F117.SH"),
+            B2 => ("B-2", "B2.SH"),
             _ => return None,
         })
     }
@@ -67,7 +68,7 @@ impl VarietyFlightModel {
         }
         use AircraftId::*;
         let alignment_rate = match a.id {
-            C130 | Ac130 | E3 | Il76 | E2 => 0.4,
+            C130 | Ac130 | E3 | Il76 | E2 | B2 => 0.4,
             B747 | A310 => 0.3,
             _ => 0.7,
         };
@@ -98,6 +99,7 @@ impl VarietyFlightModel {
             A310 => 14.,
             Su33 => 23. / 3.,
             F117 => 7.,
+            B2 => 11.,
             _ => unreachable!("registered variety identity"),
         };
         let tuning = Tuning {
@@ -126,10 +128,10 @@ impl VarietyFlightModel {
         };
         let mut configuration = Configuration::from_aircraft(a, tuning, equipment)?;
         configuration.aerodynamics.envelopes = fitted_envelopes(a);
-        // Transports and airliners: a little more drag, so full power in
+        // Transports, airliners and the B-2: a little more drag, so full power in
         // level flight settles at 96 percent of the top speed, just under
         // the overspeed shake (John, 2026-10-08; the value is an agent fit).
-        if matches!(a.id, C130 | Ac130 | E3 | Il76 | E2 | B747 | A310) {
+        if matches!(a.id, C130 | Ac130 | E3 | Il76 | E2 | B747 | A310 | B2) {
             configuration.aerodynamics.level_speed_fraction = HEAVY_LEVEL_SPEED_FRACTION;
         }
         configuration.hook_available = a.fields["flags"].number()? & 0x02 != 0;
@@ -438,6 +440,7 @@ pub(crate) mod tests {
                     | AircraftId::E2
                     | AircraftId::B747
                     | AircraftId::A310
+                    | AircraftId::B2
             );
             let model = AircraftModel::for_aircraft(&synthetic(id)).unwrap();
             let fraction = model.configuration().aerodynamics.level_speed_fraction;

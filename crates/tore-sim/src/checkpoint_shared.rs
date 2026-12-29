@@ -86,6 +86,7 @@ crate::checkpoint_enum!(tore_formats::aircraft::AircraftId {
     A310 = 36,
     Su33 = 37,
     F117 = 38,
+    B2 = 39,
 });
 
 crate::checkpoint_tuple!(Side(side));

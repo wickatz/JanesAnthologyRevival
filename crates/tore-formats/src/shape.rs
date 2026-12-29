@@ -848,6 +848,9 @@ impl Shape {
                             // Y141.SH tests the signed flap word against zero.
                             // This selects inert geometry, never native execution.
                             0x7d => value >= imm,
+                            // B2.SH tests its signed elevon word both ways.
+                            0x7f => value > imm,
+                            0x7c => value < imm,
                             _ => return Err(invalid("unsupported shape state guard")),
                         };
                         if take {
@@ -1305,6 +1308,17 @@ mod tests {
             let shape = Shape::with_state(&data, &[(0x7100, value)].into()).unwrap();
             assert_eq!(shape.faces[0].colors, vec![color; 3]);
         }
+        // B2.SH's split elevon word: strictly above, then strictly below zero.
+        for (guard, taken) in [(0x7f_u8, 1), (0x7c, -1)] {
+            code[10] = guard;
+            let data = module::fixture(&code);
+            for value in [-32768, -1, 0, 1, 32767] {
+                let shape = Shape::with_state(&data, &[(0x7100, value)].into()).unwrap();
+                let color = if value.signum() == taken { 101 } else { 100 };
+                assert_eq!(shape.faces[0].colors, vec![color; 3]);
+            }
+        }
+        code[10] = 0x7d;
         code[11] = 127;
         assert!(Shape::with_state(&module::fixture(&code), &[(0x7100, 0)].into()).is_err());
     }

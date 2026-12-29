@@ -158,6 +158,8 @@ pub fn mask(source: &Sprite, id: AircraftId) -> Vec<u8> {
                 (705, 165),
             ],
         ),
+        // No combiner glass: the HUD shows through the whole windscreen.
+        AircraftId::B2 => ((1394, 508), &[(0, 0), (1393, 0), (1393, 507), (0, 507)]),
         AircraftId::Yak141 => (
             (1280, 490),
             &[

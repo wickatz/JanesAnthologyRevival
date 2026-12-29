@@ -650,13 +650,13 @@ impl State {
             None
         }
     }
-    /// The F-22 family has a reviewed main-bay presentation; the F-117A's
-    /// original shape has its own switched bay doors.
+    /// The F-22 family has a reviewed main-bay presentation; the
+    /// F-117A's and B-2's original shapes have their own switched bay doors.
     pub fn bay_available(&self) -> bool {
         use tore_formats::aircraft::AircraftId;
         matches!(self.model, crate::models::AircraftModel::F22(_))
             || matches!(&self.model, crate::models::AircraftModel::Variety(v)
-                if matches!(v.id, AircraftId::F117))
+                if matches!(v.id, AircraftId::F117 | AircraftId::B2))
     }
     /// Hook capability includes explicitly authored concept equipment.
     pub fn hook_available(&self) -> bool {

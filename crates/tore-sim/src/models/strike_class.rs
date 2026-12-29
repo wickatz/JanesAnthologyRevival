@@ -275,6 +275,7 @@ mod tests {
             (AircraftId::A310, Heavy),
             (AircraftId::Su33, Fighter),
             (AircraftId::F117, Attack),
+            (AircraftId::B2, Heavy),
         ];
         assert_eq!(expected.len(), AircraftId::SELECTABLE.len());
         for (id, class) in expected {
