@@ -9,6 +9,7 @@ shading, pilots and paint corrections added.
 | a4 | A-4F | Stuart Buchanan and others | GPL, version 2 text supplied |
 | a10 | A-10 | Lee Elliott, Alexis Bory, David Bastien | GPL, version 2 text supplied |
 | a7 | A-7E | This project, drawn with `tools/make_a7_model.py` | GPL-3.0 (pilot as below) |
+| a310 | A310-300; wheels made here | Boris Le Veve, Heiko Schmidt, Tony Fosler, Craig Ritchie (TFS); paint Steve Tran | Freeware for Flight Simulator, NO licence found: private use only, do not distribute |
 | ac130 | C-130 | Emmanuel Baranger and others; guns, sensor and paint by this project | GPL, version 2 text supplied |
 | apa | AH-64 | Alex Park | "GPL", no version named |
 | av8 | Harrier GR3 | Petar Jedvaj, Andy Ross, Gary Brown and others; reshaped into the AV-8B and painted by this project | GPL, version 3 text supplied |

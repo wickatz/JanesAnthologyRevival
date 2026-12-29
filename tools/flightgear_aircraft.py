@@ -536,6 +536,74 @@ def strut(name, color, foot, head, chord, thick):
     return name, color, points, [(i, (i + 1) % 6, 6 + (i + 1) % 6, 6 + i) for i in range(6)]
 
 
+def tyre(name, x, y, z, radius, wide):
+    """A wheel lying along y: rubber, then its two hubs."""
+    h, r = wide / 2, radius
+    rows = [(0, 0.55 * r), (0.02, 0.86 * r), (0.25 * wide, r), (0.75 * wide, r), (wide - 0.02, 0.86 * r), (wide, 0.55 * r)]
+    yield lathe(f"{name}.tyre", (0.05, 0.05, 0.055), (x, y - h, z), (0, 1, 0), rows, 28)
+    hub = [(0, 0.001), (0, 0.2 * r), (0.04, 0.3 * r), (0.03, 0.55 * r)]
+    yield lathe(f"{name}.hub0", (0.55, 0.56, 0.58), (x, y - h, z), (0, 1, 0), hub, 20)
+    yield lathe(f"{name}.hub1", (0.55, 0.56, 0.58), (x, y + h, z), (0, -1, 0), hub, 20)
+
+
+def rod(name, a, b, radius, color=(0.62, 0.63, 0.65)):
+    along = np.subtract(b, a)
+    size = float(np.linalg.norm(along))
+    return lathe(name, color, a, along, [(0, 0.001), (0, radius), (size, radius), (size, 0.001)], 14)
+
+
+def swept_control(channel, name, side, inner, outer, travel, low=None):
+    """A control cut out of a wing behind a straight hinge between two points
+    (aft, right, up): the planes round it, and its turn. Positive is down."""
+    (a0, y0, z0), (a1, y1, z1) = inner, outer
+    k = (a1 - a0) / (y1 - y0)
+    planes = [((0, side, 0), y0), ((0, -side, 0), -y1), ((1, -k * side, 0), a0 - k * y0), *(low or [])]
+    axis = np.array([(a1 - a0) * side, y1 - y0, (z1 - z0) * side])
+    label = f"{name}{side}"
+    return (["node17_lod_400"], label, planes), ([label], "turn", channel, (a0, side * y0, z0), axis, travel)
+
+
+def a310_controls():
+    even = lambda degrees: [(-1, -math.radians(degrees)), (1, math.radians(degrees))]
+    ahead = [((-1, 0, 0), -8)]
+    for side in (-1, 1):
+        down = [(0, 0), (1, math.radians(32))]
+        yield swept_control("flaps", "flap-in", side, (-1.55, 3.0, -1.38), (-1.50, 8.2, -0.52), down, ahead)
+        yield swept_control("flaps", "flap-out", side, (-1.30, 8.5, -0.45), (0.75, 13.5, 0.07), down, ahead)
+        yield swept_control("aileron", "aileron", side, (1.25, 14.1, 0.12), (4.35, 20.4, 0.72), even(-18 * side), ahead)
+        yield swept_control("elevator", "elevator", side, (18.9, 1.4, 1.65), (21.95, 7.5, 2.52), even(-18))
+    # Behind a line up the fin.
+    k = (22.05 - 17.85) / (10.6 - 3.3)
+    yield (
+        (["node16_lod_400"], "rudder", [((0, 0, 1), 3.3), ((0, 0, -1), -10.6), ((1, 0, -k), 17.85 - k * 3.3)]),
+        (["rudder"], "turn", "rudder", (17.85, 0, 3.3), (k, 0, 1), even(20)),
+    )
+
+
+def a310_gear():
+    """The wheels the supplied model lacks: two in front, a bogie of four each side."""
+    ground = -4.90
+    for side in (-1, 1):
+        n, y, axle = f"main{side}", side * 4.80, ground + 0.58
+        yield rod(f"{n}.leg", (-0.55, y, -1.55), (-0.55, y, -3.2), 0.19)
+        yield rod(f"{n}.piston", (-0.55, y, -3.2), (-0.55, y, axle), 0.12, (0.74, 0.75, 0.77))
+        yield rod(f"{n}.beam", (-1.30, y, axle), (0.20, y, axle), 0.13)
+        yield rod(f"{n}.brace", (-0.55, y, -2.9), (-0.55, side * 3.1, -1.75), 0.09)
+        yield rod(f"{n}.link", (-0.25, y, -3.05), (-0.10, y, axle + 0.1), 0.05)
+        yield strut(f"{n}.door", (0.80, 0.81, 0.81), (-0.55, y + side * 0.32, -3.35), (-0.55, y + side * 0.32, -1.5), 1.1, 0.05)
+        for x in (-1.25, 0.15):
+            yield rod(f"{n}.axle{x}", (x, y - 0.5, axle), (x, y + 0.5, axle), 0.08)
+            for w in (-0.46, 0.46):
+                yield from tyre(f"{n}.wheel{x}{w}", x, y + w, axle, 0.58, 0.42)
+    axle = ground + 0.50
+    yield rod("nose.leg", (-16.76, 0, -1.9), (-16.76, 0, -3.5), 0.12)
+    yield rod("nose.piston", (-16.76, 0, -3.5), (-16.76, 0, axle), 0.08, (0.74, 0.75, 0.77))
+    yield rod("nose.brace", (-16.76, 0, -3.1), (-17.75, 0, -2.05), 0.06)
+    yield rod("nose.axle", (-16.76, -0.4, axle), (-16.76, 0.4, axle), 0.06)
+    for w in (-0.27, 0.27):
+        yield from tyre(f"nose.wheel{w}", -16.76, w, axle, 0.50, 0.31)
+
+
 def hind_wingtip(side):
     """Closes the end of the stub wing, open where the missile rail stood."""
     loop = [
@@ -1432,6 +1500,31 @@ AIRCRAFT = {
         "scale": 9.843,
         "glass_color": (0.42, 0.45, 0.47),
         "panels": 0.8,
+    },
+    "a310": {
+        "stem": "a310",
+        "credit": ["Boris Le Veve, Heiko Schmidt, Tony Fosler, Craig Ritchie (TFS A310), paint Steve Tran; freeware, licence not stated"],
+        "mesh": "Models/a310.ac",
+        "animations": "Models/a310.xml",
+        "skins": ["tfs_a313_t.jpg"],
+        # Second skins in the very place of the flaps.
+        "drop": ["node6_*", "node299_*", "node302_*", "node305_*", "node308_*"],
+        "skin_files": ["Models/tfs_a313_t.jpg"],
+        "fit": (87, -133, 115, -21),
+        "scale": 4.921,
+        # Wheels where the game has them; its own outline is a little out of proportion.
+        "middle": -20.3,
+        "split": [cut for cut, _ in a310_controls()],
+        "added": list(a310_gear()),
+        "smooth": ["main*", "nose.*"],
+        "moves": [
+            *(move for _, move in a310_controls()),
+            (["main1.*"], "turn", "gear", (-0.55, 4.80, -1.55), (1, 0, 0), [(0, math.radians(-88)), (1, 0)]),
+            (["main-1.*"], "turn", "gear", (-0.55, -4.80, -1.55), (1, 0, 0), [(0, math.radians(88)), (1, 0)]),
+            (["nose.*"], "turn", "gear", (-16.76, 0, -1.9), (0, 1, 0), [(0, math.radians(95)), (1, 0)]),
+        ],
+        "shows": [(["main*", "nose.*"], "gear", 0.02, 1.1)],
+        "panels": 0.0,
     },
     "b747": {
         "stem": "b747",

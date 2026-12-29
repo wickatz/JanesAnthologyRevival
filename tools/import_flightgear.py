@@ -428,6 +428,55 @@ def build(config, source):
     return assemble(config, source, materials, meshes, animations)
 
 
+def split(mesh, name, planes):
+    """Takes what lies on the inner side of every plane (normal, distance) out
+    of a mesh, cutting through its surfaces: a control the source has in one
+    piece with the wing. Returns it as a mesh of its own."""
+    points = [tuple(p) for p in mesh.points]
+    left, taken = [], []
+
+    def keep(corners, like, where):
+        if len(corners) < 3:
+            return
+        s = Surface()
+        s.points = np.arange(len(points), len(points) + len(corners))
+        s.uv = np.array([c[3:] for c in corners])
+        s.smooth, s.material = like.smooth, like.material
+        points.extend(tuple(c[:3]) for c in corners)
+        where.append(s)
+
+    for surface in mesh.surfaces:
+        whole = np.c_[mesh.points[surface.points], surface.uv]
+        inner = whole
+        pieces = []
+        for normal, distance in planes:
+            side = inner[:, :3] @ np.array(normal, float) - distance
+            parts = ([], [])
+            for k in range(len(inner)):
+                a, b, da, db = inner[k], inner[(k + 1) % len(inner)], side[k], side[(k + 1) % len(inner)]
+                if da >= -1e-9:
+                    parts[0].append(a)
+                if da <= 1e-9:
+                    parts[1].append(a)
+                if da * db < -1e-18:
+                    for part in parts:
+                        part.append(a + (b - a) * (da / (da - db)))
+            # A corner on the plane is in both; a piece of them alone is no piece.
+            inner = np.array(parts[0]) if (side > 1e-6).any() else np.zeros((0, 5))
+            if (side < -1e-6).any():
+                pieces.append(parts[1])
+            if len(inner) < 3:
+                break
+        if len(inner) < 3:
+            left.append(surface)
+            continue
+        for piece in pieces:
+            keep(piece, surface, left)
+        keep(inner, surface, taken)
+    mesh.points, mesh.surfaces = np.array(points), left
+    return Mesh([name], mesh.texture, mesh.crease, mesh.points, taken)
+
+
 def assemble(config, source, materials, meshes, animations):
     """The meshes sorted into parts that move together."""
     # Reshapes the source into a sister aircraft, before anything is added.
@@ -481,6 +530,9 @@ def assemble(config, source, materials, meshes, animations):
     materials = [(near(c), t) for c, t in materials]
     order = config["skins"]
     parts = {}
+    for patterns, name, planes in config.get("split", []):
+        for mesh in [m for m in meshes if match(m.names, patterns)]:
+            meshes.append(split(mesh, name, planes))
     if "choose" in config:
         meshes = [m for i, m in enumerate(meshes) if config["choose"](i, m)]
     for mesh in meshes:
