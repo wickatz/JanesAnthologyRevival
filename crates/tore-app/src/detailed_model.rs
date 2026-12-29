@@ -215,15 +215,12 @@ impl Model {
         [if left { -outward } else { outward }, forward, up]
     }
     /// Move the imported `flames` to a nozzle this far outward, forward and up
-    /// (source units), for a model whose header does not say.
+    /// (source units), in place of the header's own shift.
     pub fn aim_flame<'a>(
         &mut self,
         flames: impl Iterator<Item = &'a tore_formats::shape::Face>,
         nozzle: [f32; 3],
     ) {
-        if self.flame != [0.; 3] {
-            return;
-        }
         // One side's flame, or all of a single one: its middle and its root.
         let (mut low, mut high) = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
         for p in flames.flat_map(|f| &f.positions) {

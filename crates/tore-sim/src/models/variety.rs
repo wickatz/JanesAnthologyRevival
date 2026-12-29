@@ -61,6 +61,8 @@ impl VarietyFlightModel {
             F35b => ("F-35B", "AST.SH"),
             F35c => ("F-35C", "AST.SH"),
             Sr71 => ("SR-71", "F4E.SH"),
+            F47 => ("F-47", "F22.SH"),
+            Xr10 => ("XR-10", "F22.SH"),
             _ => return None,
         })
     }
@@ -113,6 +115,8 @@ impl VarietyFlightModel {
             X32 | F35a | F35b | F35c => 13. / 3.,
             // The detailed model's wheels.
             Sr71 => 10.,
+            F47 => 23. / 3.,
+            Xr10 => 25. / 3.,
             _ => unreachable!("registered variety identity"),
         };
         let tuning = Tuning {
@@ -129,7 +133,7 @@ impl VarietyFlightModel {
             // The J58's inlets make more of the thrust the faster it goes, so
             // the SR-71 hardly loses any with height (fitted: it reaches its
             // cruise inside a map).
-            thrust_lapse_feet: if a.id == Sr71 {
+            thrust_lapse_feet: if matches!(a.id, Sr71 | Xr10) {
                 SR71_THRUST_LAPSE
             } else {
                 70000.
@@ -154,7 +158,7 @@ impl VarietyFlightModel {
         if matches!(a.id, C130 | Ac130 | E3 | Il76 | E2 | B747 | A310 | B2) {
             configuration.aerodynamics.level_speed_fraction = HEAVY_LEVEL_SPEED_FRACTION;
         }
-        if a.id == Sr71 {
+        if matches!(a.id, Sr71 | Xr10) {
             configuration.aerodynamics.level_speed_fraction = SR71_LEVEL_SPEED_FRACTION;
         }
         configuration.hook_available = a.fields["flags"].number()? & 0x02 != 0;
@@ -176,7 +180,7 @@ impl VarietyFlightModel {
 pub const HEAVY_LEVEL_SPEED_FRACTION: f64 = 0.96;
 /// The SR-71 settles near Mach 3.2 under its limit of Mach 3.4 (fitted).
 pub const SR71_LEVEL_SPEED_FRACTION: f64 = 0.97;
-/// Feet for the SR-71's thrust to fall by a factor of e (fitted, agent choice).
+/// Feet for the SR-71's and XR-10's thrust to fall by a factor of e (fitted, agent choice).
 pub const SR71_THRUST_LAPSE: f64 = 1_000_000.;
 
 /// A fitted correction to a decoded speed envelope (docs/spec/variety-flight.md,
@@ -475,6 +479,8 @@ pub(crate) mod tests {
                 fraction,
                 if heavy {
                     HEAVY_LEVEL_SPEED_FRACTION
+                } else if matches!(id, AircraftId::Sr71 | AircraftId::Xr10) {
+                    SR71_LEVEL_SPEED_FRACTION
                 } else {
                     1.
                 }

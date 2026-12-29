@@ -243,7 +243,9 @@ pub fn mask(source: &Sprite, id: AircraftId) -> Vec<u8> {
         | AircraftId::F35a
         | AircraftId::F35b
         | AircraftId::F35c
-        | AircraftId::Sr71 => unreachable!("resolved cockpit alias"),
+        | AircraftId::Sr71
+        | AircraftId::F47
+        | AircraftId::Xr10 => unreachable!("resolved cockpit alias"),
     };
     if (source.width, source.height) != expected {
         return out;

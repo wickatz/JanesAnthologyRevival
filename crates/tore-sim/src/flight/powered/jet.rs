@@ -741,8 +741,9 @@ pub(super) mod tests {
             AircraftId::X32 => (
                 14_750, 7_600, 23_000, 32_000, 36_850, 40, 30, 25, 120., 1_160.,
             ),
+            // Half its fuel, about the most it hovers with.
             AircraftId::F35b => (
-                32_300, 13_500, 28_000, 43_000, 60_000, 40, 30, 25, 190., 1_180.,
+                32_300, 6_750, 28_000, 43_000, 60_000, 40, 30, 25, 130., 1_180.,
             ),
             _ => unreachable!("vectoring jets only"),
         };

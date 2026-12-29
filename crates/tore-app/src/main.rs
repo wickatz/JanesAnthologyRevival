@@ -15669,6 +15669,18 @@ Weather: --weather-condition 0..5 selects one of the six source choices (clear, 
     if normal_startup_defaults {
         combat.apply_startup_weapons();
     }
+    // A picture from anywhere on the map, near the aircraft's own top speed
+    // at that height, where its start speed would be below its stall.
+    if let Some([x, z, heading, agl]) = flight_start {
+        flight.position = [x, f64::from(world.height(x as f32, z as f32)) + agl, z];
+        flight.yaw = heading.to_radians();
+        flight.speed = flight
+            .overspeed_limit_fps()
+            .map_or(flight.speed, |limit| 0.9 * limit);
+        flight.velocity = attitude::Basis::new(flight.yaw, flight.pitch, flight.bank)
+            .forward
+            .map(|v| v * flight.speed);
+    }
     if let Some(object) = ground_start {
         mission_layout::apply_ground_start(&world, &mut flight, object)?;
         probe_vapor =

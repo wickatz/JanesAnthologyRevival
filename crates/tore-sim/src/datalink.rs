@@ -39,8 +39,8 @@ mod tests {
     fn every_selectable_aircraft_has_an_entry() {
         for id in AircraftId::SELECTABLE {
             // The function is total; the entry of a variant is its source's,
-            // but the SR-71 carries no radar.
-            if id == AircraftId::Sr71 {
+            // but the SR-71 and the XR-10 carry no radar.
+            if matches!(id, AircraftId::Sr71 | AircraftId::Xr10) {
                 assert!(!has_radar(id));
                 continue;
             }
@@ -58,7 +58,7 @@ mod tests {
     fn the_aircraft_without_a_radar_are_the_eight_variety_types() {
         // The sensor summary of the imported data lists a radar for each of
         // the fourteen original selectable aircraft; the variety import
-        // installs none on eight of its types.
+        // installs none on eight of its types, and two of our own have none.
         let without: Vec<AircraftId> = AircraftId::SELECTABLE
             .into_iter()
             .filter(|id| !has_radar(*id))
@@ -74,6 +74,8 @@ mod tests {
                 AircraftId::B747,
                 AircraftId::A310,
                 AircraftId::F117,
+                AircraftId::Sr71,
+                AircraftId::Xr10,
             ]
         );
         assert!(AircraftId::SELECTABLE[..14].iter().all(|id| has_radar(*id)));

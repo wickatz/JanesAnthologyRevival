@@ -20,6 +20,11 @@ from Quick Mission. Since 2026-09-22 it uses the validated F-22N import
 media. See the [variant contract](spec/fa-xx.md) for split flaps, the stowed
 hook and handling limits.
 
+Six more aircraft that neither original game has are built the same way, from a
+donor's record: the [F-35A, F-35B, F-35C and SR-71](spec/f35-sr71.md) and the
+[F-47 and XR-10 Nightjar](spec/f47-xr10.md). Their selection keys are `f35a`,
+`f35b`, `f35c`, `sr71`, `f47` and `xr10`.
+
 Updated 2026-10-05. Start here when adding an aircraft. This guide joins the
 existing extraction, format, simulation, presentation and systems contracts;
 linked research remains authoritative for byte layouts and native behavior.

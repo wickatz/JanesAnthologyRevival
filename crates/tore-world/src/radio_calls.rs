@@ -578,7 +578,7 @@ pub fn splash(phrases: &Phrases, aircraft: AircraftId) -> Phrase {
 /// original also does this for rotorcraft, the V-22 and the blimp, none of
 /// which TORE flies).
 fn always_generic(aircraft: AircraftId) -> bool {
-    aircraft.pt() == "F22.PT"
+    aircraft == AircraftId::F22 || AircraftId::VARIANTS.contains(&aircraft)
 }
 
 /// The contact noun: the type name when identified, voiced "bandits" except

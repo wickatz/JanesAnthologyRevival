@@ -199,6 +199,18 @@ fn variety_start_speed(model: &crate::models::AircraftModel, altitude: f64) -> O
         .and_then(|e| e.speeds(altitude))?;
     Some((top * 0.65).max(stall * 1.3).min(top * 0.95))
 }
+/// The fastest any aircraft whose own limits are lower may fly, feet a second.
+const SPEED_CAP_FPS: f64 = 6_000.;
+/// [`SPEED_CAP_FPS`], or room above the aircraft's own fastest edge: only the
+/// XR-10's is beyond it (docs/spec/f47-xr10.md).
+fn speed_cap(envelopes: &[tore_formats::aircraft::Envelope]) -> f64 {
+    envelopes
+        .iter()
+        .flat_map(|e| &e.points)
+        .map(|p| p[0] * 1.05)
+        .fold(SPEED_CAP_FPS, f64::max)
+}
+
 impl State {
     pub fn new(a: &Aircraft, position: [f64; 3]) -> tore_formats::Result<Self> {
         Ok(Self::from_model(
@@ -656,7 +668,8 @@ impl State {
         use tore_formats::aircraft::AircraftId;
         matches!(self.model, crate::models::AircraftModel::F22(_))
             || matches!(&self.model, crate::models::AircraftModel::Variety(v)
-                if matches!(v.id.source(), AircraftId::F117 | AircraftId::B2 | AircraftId::X32))
+                if matches!(v.id.source(), AircraftId::F117 | AircraftId::B2 | AircraftId::X32)
+                    || v.id == AircraftId::F47)
     }
     /// Hook capability includes explicitly authored concept equipment.
     pub fn hook_available(&self) -> bool {
@@ -2000,10 +2013,15 @@ impl State {
                 * DT;
         }
         self.speed = dot(self.velocity, self.velocity).sqrt();
-        if self.speed > 6000. {
+        let cap = if self.speed > SPEED_CAP_FPS {
+            speed_cap(&self.model.configuration().aerodynamics.envelopes)
+        } else {
+            SPEED_CAP_FPS
+        };
+        if self.speed > cap {
             t.forces.speed_capped_from_fps = Some(self.speed);
-            self.velocity = self.velocity.map(|v| v * 6000. / self.speed);
-            self.speed = 6000.;
+            self.velocity = self.velocity.map(|v| v * cap / self.speed);
+            self.speed = cap;
         }
         self.trace.0.adapter = Some(t);
         for (v, w) in self.velocity.iter_mut().zip(air_wind) {
@@ -2692,6 +2710,17 @@ mod tests {
         let (legacy, divisor) = limit(65_000., 1_000., false);
         assert!((legacy - 1. / divisor).abs() < 1e-12, "{legacy} {divisor}");
         assert!(limit(65_000., 1_000., true).0 < legacy);
+    }
+    #[test]
+    fn only_an_aircraft_faster_than_the_cap_raises_it() {
+        let row = |top: f64| tore_formats::aircraft::Envelope {
+            g: 1,
+            points: vec![[100., 0.], [200., 90_000.], [top, 90_000.], [900., 0.]],
+        };
+        assert_eq!(speed_cap(&[]), 6_000.);
+        // The fastest original edge is far below it.
+        assert_eq!(speed_cap(&[row(3_500.)]), 6_000.);
+        assert_eq!(speed_cap(&[row(1_000.), row(10_000.)]), 10_500.);
     }
     #[test]
     fn the_ceiling_lift_ratio_stays_finite_and_small_above_100000_feet() {

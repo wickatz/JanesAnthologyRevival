@@ -94,6 +94,8 @@ crate::checkpoint_enum!(tore_formats::aircraft::AircraftId {
     F35b = 44,
     F35c = 45,
     Sr71 = 46,
+    F47 = 47,
+    Xr10 = 48,
 });
 
 crate::checkpoint_tuple!(Side(side));

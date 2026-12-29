@@ -1032,6 +1032,14 @@ pub fn station_move(id: AircraftId, hardpoint: usize) -> Option<StationMove> {
 fn bay_place(id: AircraftId, hardpoint: usize) -> Option<(Vector, Location)> {
     use Location::{Cluster, Magazine, Single};
     use tore_formats::aircraft::variants::{F35_BOMBS, F35_MISSILES};
+    // The F-47's one belly bay: four missiles abreast, the outer pair lower.
+    if id == AircraftId::F47 {
+        return Some(match hardpoint {
+            4 => ([1.6, -2.45, 3.9], Magazine),
+            5 => ([2.45, -3.45, 3.5], Magazine),
+            _ => return None,
+        });
+    }
     // Two bays, each with a bomb outboard and a missile inboard; the mirrored
     // side is the other bay.
     if matches!(id, AircraftId::F35a | AircraftId::F35b | AircraftId::F35c) {
@@ -1117,7 +1125,8 @@ pub fn placed_on(
     h: &Hardpoint,
     model: Option<&Underside>,
 ) -> (Vector, Rack) {
-    if matches!(id.source(), AircraftId::F22 | AircraftId::F22n)
+    if tore_formats::aircraft::variants::of(id).is_none()
+        && matches!(id.source(), AircraftId::F22 | AircraftId::F22n)
         && h.location == Location::InternalBay.byte()
         && (5..=7).contains(&hardpoint)
     {

@@ -238,6 +238,8 @@ pub enum AircraftId {
     F35b,
     F35c,
     Sr71,
+    F47,
+    Xr10,
 }
 impl AircraftId {
     /// Retail donor for an opinionated runtime variant.
@@ -256,12 +258,19 @@ impl AircraftId {
         }
     }
     /// The runtime variants built from a donor's record ([`variants`]).
-    pub const VARIANTS: [Self; 4] = [Self::F35a, Self::F35b, Self::F35c, Self::Sr71];
+    pub const VARIANTS: [Self; 6] = [
+        Self::F35a,
+        Self::F35b,
+        Self::F35c,
+        Self::Sr71,
+        Self::F47,
+        Self::Xr10,
+    ];
     /// The detailed exterior's file name; [`Self::stem`]'s is the fallback.
     pub fn model_stem(self) -> &'static str {
         variants::of(self).map_or(self.stem(), |v| v.key)
     }
-    pub const SELECTABLE: [Self; 47] = [
+    pub const SELECTABLE: [Self; 49] = [
         Self::F18,
         Self::Rafale,
         Self::F14,
@@ -309,6 +318,8 @@ impl AircraftId {
         Self::F35b,
         Self::F35c,
         Self::Sr71,
+        Self::F47,
+        Self::Xr10,
     ];
     /// Whether the AI can fly this aircraft in a mission (`opinionated`, agent
     /// decision 2026-10-08, revised 2026-10-12). Every selectable aircraft is
@@ -438,8 +449,10 @@ impl AircraftId {
             "f35b" | "f-35b" => Ok(Self::F35b),
             "f35c" | "f-35c" => Ok(Self::F35c),
             "sr71" | "sr-71" => Ok(Self::Sr71),
+            "f47" | "f-47" => Ok(Self::F47),
+            "xr10" | "xr-10" => Ok(Self::Xr10),
             _ => Err(invalid(
-                "supported aircraft: f18, rafale, f14, a4e, x31, mig29, su27, mig21, su25, mig23, su35, f22, f22n, faxx, c130, ac130, e3, il76, e2, av8, yak141, v22, ah64, mi24, ch47, mig17, f4b, f4j, f4e, f4g, a7, f15, f16c, f104, a10, b747, a310, su33, f117, b2, x29, seahar, x32, f35a, f35b, f35c, sr71",
+                "supported aircraft: f18, rafale, f14, a4e, x31, mig29, su27, mig21, su25, mig23, su35, f22, f22n, faxx, c130, ac130, e3, il76, e2, av8, yak141, v22, ah64, mi24, ch47, mig17, f4b, f4j, f4e, f4g, a7, f15, f16c, f104, a10, b747, a310, su33, f117, b2, x29, seahar, x32, f35a, f35b, f35c, sr71, f47, xr10",
             )),
         }
     }
@@ -487,7 +500,7 @@ impl AircraftId {
             Self::X29 => "F29.PT",
             Self::SeaHarrier => "SEAHAR.PT",
             Self::X32 => "ASTOVL.PT",
-            Self::F35a | Self::F35b | Self::F35c | Self::Sr71 => {
+            Self::F35a | Self::F35b | Self::F35c | Self::Sr71 | Self::F47 | Self::Xr10 => {
                 unreachable!("source resolves the donor")
             }
         }
@@ -536,7 +549,7 @@ impl AircraftId {
             Self::X29 => "F29.HUD",
             Self::SeaHarrier => "SEAHAR_C.HUD",
             Self::X32 => "ASTOVL.HUD",
-            Self::F35a | Self::F35b | Self::F35c | Self::Sr71 => {
+            Self::F35a | Self::F35b | Self::F35c | Self::Sr71 | Self::F47 | Self::Xr10 => {
                 unreachable!("source resolves the donor")
             }
         }
@@ -585,7 +598,7 @@ impl AircraftId {
             Self::X29 => "F29",
             Self::SeaHarrier => "SEAH",
             Self::X32 => "AST",
-            Self::F35a | Self::F35b | Self::F35c | Self::Sr71 => {
+            Self::F35a | Self::F35b | Self::F35c | Self::Sr71 | Self::F47 | Self::Xr10 => {
                 unreachable!("source resolves the donor")
             }
         }
@@ -681,7 +694,7 @@ impl AircraftId {
             Self::X29 => "~F29H.PIC",
             Self::SeaHarrier => "~SEAH.PIC",
             Self::X32 => "~ASTH.PIC",
-            Self::F35a | Self::F35b | Self::F35c | Self::Sr71 => {
+            Self::F35a | Self::F35b | Self::F35c | Self::Sr71 | Self::F47 | Self::Xr10 => {
                 unreachable!("source resolves the donor")
             }
         }
@@ -746,7 +759,7 @@ impl AircraftId {
             Self::X29 => "X-29 FSW",
             Self::SeaHarrier => "Sea Harrier FRS.2",
             Self::X32 => "X-32 ASTOVL",
-            Self::F35a | Self::F35b | Self::F35c | Self::Sr71 => {
+            Self::F35a | Self::F35b | Self::F35c | Self::Sr71 | Self::F47 | Self::Xr10 => {
                 variants::of(self).expect("a runtime variant").names.1
             }
         }
@@ -847,8 +860,8 @@ impl AircraftId {
             Self::X29 => Some("F18R.SEE"),
             Self::SeaHarrier => Some("SEAHARR.SEE"),
             Self::X32 => Some("F18R.SEE"),
-            Self::F35a | Self::F35b | Self::F35c => Some("F22R.SEE"),
-            Self::Sr71 => None,
+            Self::F35a | Self::F35b | Self::F35c | Self::F47 => Some("F22R.SEE"),
+            Self::Sr71 | Self::Xr10 => None,
         }
     }
     /// Primary installed gun. Multi-gun identities expose every type in `guns`.
@@ -918,7 +931,8 @@ impl AircraftId {
             Self::SeaHarrier => &["ADEN.JT"],
             Self::X32 => &["GAU13.JT"],
             Self::F35a => &["GAU12.JT"],
-            Self::F35b | Self::F35c | Self::Sr71 => &[],
+            Self::F47 => &["M61.JT"],
+            Self::F35b | Self::F35c | Self::Sr71 | Self::Xr10 => &[],
         }
     }
     /// Reviewed optional left, centre and right cockpit overlays.

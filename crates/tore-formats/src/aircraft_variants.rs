@@ -1,8 +1,9 @@
 //! Aircraft the original never had, built at run time from a donor's record:
-//! the F-35A, F-35B and F-35C from the X-32's, the SR-71 from the F-4E's.
+//! the F-35A, F-35B and F-35C from the X-32's, the SR-71 from the F-4E's, the
+//! F-47 and our own XR-10 Nightjar from the F-22's.
 //! The donor supplies the cockpit, HUD, sounds, damage art and every field not
 //! replaced here. Which numbers are published, fitted or our choice, with
-//! their sources: docs/spec/f35-sr71.md. No retail value is written here.
+//! their sources: docs/spec/f35-sr71.md and docs/spec/f47-xr10.md. No retail value is written here.
 use super::{Aircraft, AircraftId, Envelope, Hardpoint, Token};
 use crate::{Result, invalid};
 use std::collections::BTreeMap;
@@ -26,6 +27,8 @@ pub fn of(id: AircraftId) -> Option<Variant> {
         F35b => (X32, "f35b", ("F-35B", "F-35B Lightning II")),
         F35c => (X32, "f35c", ("F-35C", "F-35C Lightning II")),
         Sr71 => (F4E, "sr71", ("SR-71", "SR-71A Blackbird")),
+        F47 => (F22, "f47", ("F-47", "F-47 NGAD")),
+        Xr10 => (F22, "xr10", ("XR-10", "XR-10 Nightjar")),
         _ => return None,
     };
     Some(Variant { donor, key, names })
@@ -39,6 +42,8 @@ pub fn nozzle(id: AircraftId) -> Option<[f32; 3]> {
     Some(match id {
         F35a | F35b | F35c => [0., -19.8, 2.94],
         Sr71 => [13.82, -44.5, -1.25],
+        F47 => [3.77, -16.3, 0.79],
+        Xr10 => [1.97, -20.1, -1.97],
         _ => return None,
     })
 }
@@ -182,10 +187,11 @@ pub(super) fn apply(mut a: Aircraft) -> Result<Aircraft> {
         return Ok(a);
     };
     a.name = variant.names.0.into();
-    if a.id == AircraftId::Sr71 {
-        blackbird(&mut a)?;
-    } else {
-        lightning(&mut a)?;
+    match a.id {
+        AircraftId::Sr71 => blackbird(&mut a)?,
+        AircraftId::F47 => penetrator(&mut a)?,
+        AircraftId::Xr10 => nightjar(&mut a)?,
+        _ => lightning(&mut a)?,
     }
     Ok(a)
 }
@@ -326,11 +332,94 @@ fn blackbird(a: &mut Aircraft) -> Result<()> {
     Ok(())
 }
 
+/// The F-47. Only its speed class, reach and stealth are published; every
+/// number is our guess.
+fn penetrator(a: &mut Aircraft) -> Result<()> {
+    set(&mut a.object, "weight", 42_000)?;
+    for (key, value) in [
+        ("internalFuel", 30_000),
+        ("maxTakeoffWeight", 86_000),
+        ("thrust", 62_000),
+        ("aftThrust", 88_000),
+        ("fuelConsumption", 7),
+        ("aftFuelConsumption", 42),
+        ("_brv.x.min", -220),
+        ("_brv.x.max", 220),
+        ("_brv.x.acc", 300),
+        ("_brv.x.dacc", 600),
+    ] {
+        set(&mut a.fields, key, value)?;
+    }
+    let limits = Limits {
+        stall: 115.,
+        pressure: 780.,
+        mach: &[(0., 1.18), (36_000., 2.3)],
+    };
+    let ceiling = |g: i32| match g {
+        ..=1 => 65_000.,
+        _ => 65_000. - 5_250. * f64::from(g - 1),
+    };
+    a.envelopes = (-3..=9).map(|g| limits.row(g, ceiling(g))).collect();
+    a.hardpoints = vec![
+        fixed([0, 0, 0], "VIS340.SEE", 1),
+        fixed([0, 0, 0], "F22R.SEE", 1),
+        fixed([0, 0, -50], "F22.ECM", 1),
+        fixed([0, 0, 0], "AV8IR.SEE", 1),
+        row(3, ACTIVE_RADAR, [5, -4, 11], Some("AIM120.JT"), 2, 4),
+        row(3, ALL_STORES, [8, -7, 11], Some("AIM120.JT"), 2, 14),
+        fixed([11, 3, 50], "M61.JT", 480),
+    ];
+    Ok(())
+}
+
+/// The XR-10 Nightjar, our own unarmed research jet. Every number is ours.
+fn nightjar(a: &mut Aircraft) -> Result<()> {
+    for (key, value) in [("weight", 40_000), ("maxVisDist", 500), ("sigs[2]", 250)] {
+        set(&mut a.object, key, value)?;
+    }
+    for (key, value) in [
+        ("internalFuel", 50_000),
+        ("maxTakeoffWeight", 95_000),
+        ("thrust", 60_000),
+        ("aftThrust", 150_000),
+        ("fuelConsumption", 6),
+        ("aftFuelConsumption", 30),
+        ("envMin", -1),
+        ("envMax", 4),
+        ("_brv.x.min", -90),
+        ("_brv.x.max", 90),
+        ("_brv.x.acc", 90),
+        ("_brv.x.dacc", 180),
+    ] {
+        set(&mut a.fields, key, value)?;
+    }
+    let limits = Limits {
+        stall: 125.,
+        pressure: 960.,
+        mach: &[(0., 1.35), (30_000., 2.8), (60_000., 7.), (80_000., 10.8)],
+    };
+    a.envelopes = [
+        (-1, 80_000.),
+        (0, 97_000.),
+        (1, 97_000.),
+        (2, 92_000.),
+        (3, 86_000.),
+        (4, 60_000.),
+    ]
+    .map(|(g, ceiling)| limits.row(g, ceiling))
+    .into();
+    a.hardpoints = vec![
+        fixed([0, 0, 0], "VIS340.SEE", 1),
+        fixed([0, 0, -80], "F22.ECM", 1),
+    ];
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const EVERY: [AircraftId; 4] = AircraftId::VARIANTS;
+    const EVERY: [AircraftId; 6] = AircraftId::VARIANTS;
 
     #[test]
     fn a_variant_has_a_donor_a_key_and_names_of_its_own() {

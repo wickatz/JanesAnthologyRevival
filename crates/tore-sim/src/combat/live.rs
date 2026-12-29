@@ -947,7 +947,8 @@ impl Configuration {
                 AircraftId::F35a | AircraftId::F35b | AircraftId::F35c => {
                     ["AIM120.JT", "AIM9X.JT", "GAU12.JT", "GBU29.JT", "GBU30.JT"].contains(&name)
                 }
-                AircraftId::Sr71 => false,
+                AircraftId::F47 => ["AIM120.JT", "M61.JT"].contains(&name),
+                AircraftId::Sr71 | AircraftId::Xr10 => false,
             };
             if weapon.movement.acceleration > i32::MAX / 256
                 || weapon.movement.deceleration > i32::MAX / 256
@@ -9371,6 +9372,7 @@ mod tests {
         let aircraft = AircraftId::ALL
             .into_iter()
             .chain([AircraftId::Faxx])
+            .chain(AircraftId::VARIANTS)
             .filter(|id| id.gun().is_some())
             .collect::<Vec<_>>();
         assert_eq!(
