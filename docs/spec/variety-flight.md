@@ -76,6 +76,12 @@ claim recovered retail actuator logic or add a new binding.
 | F15 | 9 |
 | F16C | 7 |
 | F104 | 13/3 |
+| SU33 | 23/3 |
+| F117 | 7 |
+| B2 | 11 |
+| F29 (X-29) | 9 |
+| SEAHAR | 7 |
+| ASTOVL (X-32) | 13/3 |
 | A10 | 22/3 |
 | B747 | 20 |
 | A310 | 14 |

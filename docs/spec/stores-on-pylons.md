@@ -966,7 +966,8 @@ the real-aircraft basis and every choice below that John did not name are
 **agent decisions**, for his review. They are not claims about original-game
 behaviour.
 
-**What the data holds.** The import has one gun pod record, `SUU16.JT`
+**What the data holds.** The import has one fighter gun pod record besides the
+[Sea Harrier's ADEN pod](six-aircraft.md#stations-and-equipment), `SUU16.JT`
 (SUU-16 gun pod, 1,200 rounds, 1,702 lb). There is no Mk 4, SUU-23 or other
 pod record. The Phantoms' source stations:
 

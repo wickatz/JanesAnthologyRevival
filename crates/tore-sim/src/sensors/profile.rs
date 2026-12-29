@@ -108,8 +108,8 @@ impl Preset {
     pub fn for_record(record: &str) -> Option<Self> {
         match record.to_ascii_uppercase().as_str() {
             "F4BR.SEE" | "MIG21R.SEE" | "MIG27R.SEE" | "F104R.SEE" => Some(Self::Basic),
-            "F14R.SEE" | "F4JR.SEE" | "AC130R.SEE" | "AV8R.SEE" | "YAK141R.SEE" | "A7R.SEE"
-            | "A10R.SEE" => Some(Self::Transitional),
+            "F14R.SEE" | "F4JR.SEE" | "AC130R.SEE" | "AV8R.SEE" | "SEAHARR.SEE" | "YAK141R.SEE"
+            | "A7R.SEE" | "A10R.SEE" => Some(Self::Transitional),
             "F18R.SEE" | "MIG29R.SEE" | "SU24R.SEE" | "SU27R.SEE" | "F22R.SEE" | "F15R.SEE"
             | "E3R.SEE" | "E2R.SEE" => Some(Self::Advanced),
             _ => None,

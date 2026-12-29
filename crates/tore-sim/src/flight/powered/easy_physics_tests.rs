@@ -15,12 +15,12 @@ use super::jet::tests as jets;
 use super::*;
 use crate::flight::DT;
 use crate::flight::{PilotCommand, PilotInput, Switch};
-use tore_formats::aircraft::AircraftId::{self, Ah64, Av8, Mi24, Yak141};
+use tore_formats::aircraft::AircraftId::{self, Ah64, Av8, Mi24, SeaHarrier, X32, Yak141};
 use tore_input::StabilityLevel;
 
 const KT: f64 = 1.687_81;
 const HELICOPTERS: [AircraftId; 2] = [Ah64, Mi24];
-const JETS: [AircraftId; 2] = [Av8, Yak141];
+const JETS: [AircraftId; 4] = [Av8, Yak141, SeaHarrier, X32];
 
 /// `trimmed` with the cheat set before the trim, as a start or the trim
 /// routine under the cheat would do it.

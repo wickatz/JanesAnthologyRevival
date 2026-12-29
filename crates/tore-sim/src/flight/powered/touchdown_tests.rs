@@ -69,7 +69,12 @@ fn classes_follow_the_nacelles_and_the_nozzles() {
     assert_eq!(Class::of(&v22(75.)), Class::Rotor);
     assert_eq!(Class::of(&v22(74.9)), Class::Fixed);
     assert_eq!(Class::of(&v22(0.)), Class::Fixed);
-    for id in [AircraftId::Av8, AircraftId::Yak141] {
+    for id in [
+        AircraftId::Av8,
+        AircraftId::Yak141,
+        AircraftId::SeaHarrier,
+        AircraftId::X32,
+    ] {
         assert_eq!(Class::of(&jet(id, 90.)), Class::Hover, "{id:?}");
         assert_eq!(Class::of(&jet(id, 60.)), Class::Hover, "{id:?}");
         assert_eq!(Class::of(&jet(id, 59.)), Class::Fixed, "{id:?}");
@@ -125,7 +130,12 @@ fn the_v22_lands_off_airfield_in_helicopter_mode_only() {
 
 #[test]
 fn a_hovering_jet_has_half_the_speed_allowance_and_a_wingborne_one_none() {
-    for id in [AircraftId::Av8, AircraftId::Yak141] {
+    for id in [
+        AircraftId::Av8,
+        AircraftId::Yak141,
+        AircraftId::SeaHarrier,
+        AircraftId::X32,
+    ] {
         assert!(
             survived(&touch(jet(id, 90.), 5., 8., open_ground())),
             "{id:?}"

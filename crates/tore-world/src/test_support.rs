@@ -439,6 +439,8 @@ pub fn powered_profile(id: AircraftId) -> Aircraft {
         AircraftId::Ch47 => (18_078, 3_307, 135_795, 0, 28_660, 53. * KT, 178. * KT),
         AircraftId::Av8 => (13_968, 7_759, 33_800, 0, 31_000, 170., 980.),
         AircraftId::Yak141 => (25_685, 9_700, 19_840, 34_170, 42_990, 110., 1_140.),
+        AircraftId::SeaHarrier => (13_000, 5_060, 21_500, 0, 26_200, 170., 1_080.),
+        AircraftId::X32 => (14_750, 7_600, 23_000, 32_000, 36_850, 120., 1_160.),
         _ => panic!("not a powered-lift aircraft"),
     };
     for (key, value) in [
@@ -451,7 +453,10 @@ pub fn powered_profile(id: AircraftId) -> Aircraft {
     ] {
         set(&mut a, key, value);
     }
-    if matches!(id, AircraftId::Av8 | AircraftId::Yak141) {
+    if matches!(
+        id,
+        AircraftId::Av8 | AircraftId::Yak141 | AircraftId::SeaHarrier | AircraftId::X32
+    ) {
         for (key, value) in [
             ("loadedElevator", 43),
             ("loadedDrag", 45),

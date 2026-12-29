@@ -18,7 +18,12 @@ const ROTORCRAFT: [AircraftId; 4] = [
     AircraftId::Ch47,
     AircraftId::V22,
 ];
-const JETS: [AircraftId; 2] = [AircraftId::Av8, AircraftId::Yak141];
+const JETS: [AircraftId; 4] = [
+    AircraftId::Av8,
+    AircraftId::Yak141,
+    AircraftId::SeaHarrier,
+    AircraftId::X32,
+];
 
 /// Holds a commanded point within 10 ft for 60 s, and the height within
 /// 10 ft, in calm air and in a 15 kt wind across the heading.

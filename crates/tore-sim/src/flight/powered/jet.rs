@@ -679,6 +679,10 @@ pub(super) mod tests {
             AircraftId::Yak141 => (
                 25_685, 9_700, 19_840, 34_170, 42_990, 30, 20, 51, 110., 1_140.,
             ),
+            AircraftId::SeaHarrier => (13_000, 5_060, 21_500, 0, 26_200, 43, 45, 48, 170., 1_080.),
+            AircraftId::X32 => (
+                14_750, 7_600, 23_000, 32_000, 36_850, 40, 30, 25, 120., 1_160.,
+            ),
             _ => unreachable!("vectoring jets only"),
         };
         for (key, value) in [
@@ -887,7 +891,12 @@ pub(super) mod tests {
 
     #[test]
     fn j2_hover_rates_come_from_the_puffers_and_only_with_the_nozzles_down() {
-        for id in [AircraftId::Av8, AircraftId::Yak141] {
+        for id in [
+            AircraftId::Av8,
+            AircraftId::Yak141,
+            AircraftId::SeaHarrier,
+            AircraftId::X32,
+        ] {
             let [pitch, roll, yaw] = hover_rates(id, StabilityLevel::Damper);
             assert!((40. ..=55.).contains(&roll), "{id:?} roll {roll}");
             assert!((15. ..=22.).contains(&pitch), "{id:?} pitch {pitch}");
@@ -1058,7 +1067,12 @@ pub(super) mod tests {
 
     #[test]
     fn j4_wingborne_flight_matches_the_conventional_oracle_on_the_same_pt() {
-        for id in [AircraftId::Av8, AircraftId::Yak141] {
+        for id in [
+            AircraftId::Av8,
+            AircraftId::Yak141,
+            AircraftId::SeaHarrier,
+            AircraftId::X32,
+        ] {
             let pair = |f: &dyn Fn(bool) -> f64| (f(false), f(true));
             let (jet, oracle) = pair(&|o| stall_speed(id, o));
             assert!(within(jet, oracle, 0.1), "{id:?} stall {jet} {oracle}");
@@ -1121,7 +1135,12 @@ pub(super) mod tests {
 
     #[test]
     fn j5_the_jets_dive_like_jets() {
-        for id in [AircraftId::Av8, AircraftId::Yak141] {
+        for id in [
+            AircraftId::Av8,
+            AircraftId::Yak141,
+            AircraftId::SeaHarrier,
+            AircraftId::X32,
+        ] {
             let jet = dive(id, false);
             // Before slice P4 the AV-8 settled near -116 ft/s with its nose
             // 60 degrees down (design appendix A).
@@ -1138,7 +1157,12 @@ pub(super) mod tests {
 
     #[test]
     fn j6_the_jets_zoom_like_jets_and_trade_speed_for_height() {
-        for id in [AircraftId::Av8, AircraftId::Yak141] {
+        for id in [
+            AircraftId::Av8,
+            AircraftId::Yak141,
+            AircraftId::SeaHarrier,
+            AircraftId::X32,
+        ] {
             for throttle in [1., 0.] {
                 let mut s = level(id, 10_000., 350. * KT, false);
                 s.burner = true;
@@ -1170,7 +1194,12 @@ pub(super) mod tests {
 
     #[test]
     fn j7_wingborne_rates_match_the_pt_and_the_oracle() {
-        for id in [AircraftId::Av8, AircraftId::Yak141] {
+        for id in [
+            AircraftId::Av8,
+            AircraftId::Yak141,
+            AircraftId::SeaHarrier,
+            AircraftId::X32,
+        ] {
             let mut s = level(id, 10_000., 400. * KT, false);
             let mut peak: f64 = 0.;
             for _ in 0..240 {
@@ -1272,7 +1301,12 @@ pub(super) mod tests {
 
     #[test]
     fn j10_a_vertical_landing_touches_down_gently() {
-        for id in [AircraftId::Av8, AircraftId::Yak141] {
+        for id in [
+            AircraftId::Av8,
+            AircraftId::Yak141,
+            AircraftId::SeaHarrier,
+            AircraftId::X32,
+        ] {
             let mut s = hover(id, 100.);
             let hold = s.throttle;
             let mut touchdown = None;
@@ -1491,7 +1525,12 @@ pub(super) mod tests {
 
     #[test]
     fn a_snapshot_mid_transition_continues_bit_for_bit() {
-        for id in [AircraftId::Av8, AircraftId::Yak141] {
+        for id in [
+            AircraftId::Av8,
+            AircraftId::Yak141,
+            AircraftId::SeaHarrier,
+            AircraftId::X32,
+        ] {
             let mut s = hover(id, 800.);
             let input = |tick: usize| PilotInput {
                 pitch: (tick as f64 / 90.).sin() * 0.3,

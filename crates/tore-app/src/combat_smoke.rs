@@ -560,9 +560,15 @@ pub fn smoke(h: &AircraftType, data: &BTreeMap<String, Vec<u8>>) -> AppResult<()
                     };
                 jettison.command(0, live::Command::Jettison, l);
                 if jettison.own().rounds(index) != expected_rounds
-                    || jettison.own().payload_lbs() != expected_mass
+                    || (jettison.own().payload_lbs() - expected_mass).abs() > 1e-6
                 {
-                    return Err("source jettison mass/ammunition contract failed".into());
+                    return Err(format!(
+                        "source jettison mass/ammunition contract failed: {} rounds {} of {expected_rounds}, {} lb of {expected_mass}",
+                        weapon.source,
+                        jettison.own().rounds(index),
+                        jettison.own().payload_lbs()
+                    )
+                    .into());
                 }
                 if combat.state.own().configuration().stations[index]
                     .weapon
@@ -928,7 +934,13 @@ fn wreck_contacts(
         }
         checked += 1;
     }
-    if checked == 0 {
+    // The F-117A and B-2 carry only bombs: nothing here to fire at a wreck.
+    let armed = config.stations.iter().enumerate().any(|(index, s)| {
+        carried(index)
+            && !tore_sim::combat::ballistics::is_bomb(&s.weapon)
+            && !tore_sim::combat::guided::is_glide_bomb(&s.weapon)
+    });
+    if checked == 0 && armed {
         return Err("no wreck-contact weapon fixtures".into());
     }
     println!("wreck collision: weapons={checked} hits={checked} second_kills=0 PASS");

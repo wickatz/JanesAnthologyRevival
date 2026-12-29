@@ -23,13 +23,15 @@ const HOVERING: [AircraftId; 4] = [
     AircraftId::V22,
 ];
 /// Every powered-lift aircraft.
-const POWERED: [AircraftId; 6] = [
+const POWERED: [AircraftId; 8] = [
     AircraftId::Ah64,
     AircraftId::Mi24,
     AircraftId::Ch47,
     AircraftId::V22,
     AircraftId::Av8,
     AircraftId::Yak141,
+    AircraftId::SeaHarrier,
+    AircraftId::X32,
 ];
 
 pub(crate) fn aircraft(id: AircraftId) -> Aircraft {
@@ -318,7 +320,12 @@ fn a2_hover_hold_refusals_say_why() {
         dry.systems.fluids.hydraulic = 0.;
         refused(dry, "Hover hold needs hydraulic power");
     }
-    for id in [AircraftId::Av8, AircraftId::Yak141] {
+    for id in [
+        AircraftId::Av8,
+        AircraftId::Yak141,
+        AircraftId::SeaHarrier,
+        AircraftId::X32,
+    ] {
         let mut s = flight(id, 500., 0., StabilityLevel::Damper, false);
         assert!(s.trim_hover(), "{id:?}");
         refused(s, "Hover hold is not available on this aircraft");
@@ -682,7 +689,12 @@ fn hover_hold_and_the_a_modes_meet_at_forty_knots() {
 /// of it.
 #[test]
 fn the_jets_need_flying_speed_for_the_a_modes() {
-    for id in [AircraftId::Av8, AircraftId::Yak141] {
+    for id in [
+        AircraftId::Av8,
+        AircraftId::Yak141,
+        AircraftId::SeaHarrier,
+        AircraftId::X32,
+    ] {
         let mut hovering = flight(id, 3_000., 0., StabilityLevel::Damper, false);
         assert!(hovering.trim_hover());
         hovering.step_surface(&press(Switch::Autopilot), steady(CALM));

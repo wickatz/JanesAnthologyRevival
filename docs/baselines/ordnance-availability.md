@@ -128,6 +128,12 @@ Both Raptors report the same normal choices on row 8 and pass tank/weapon
 exclusion, fuel feed, jettison, save/load and old-load restoration. Their
 source default weapons and quantities remain unchanged.
 
+Since the [six aircraft of 2026-12-29](../spec/six-aircraft.md) the audit covers
+42 aircraft: 16 optional weapon rows, 3,976 weapon placements, 188 tank
+placements, 208 Cheat-only novelty placements and 79 designator pod placements.
+The two new rows are the Su-33's. The ADEN and GAU-13 gun records join the
+supported list, and a gun pod is accepted only by an aircraft that owns it.
+
 The F-14 probe separately covers zero, one and two F250 tanks, external fuel,
 shell mass, total mass, consumption order and accepted-load restoration. It is
 the reviewed F-14 contract only: `--validate-tanks` refuses any other

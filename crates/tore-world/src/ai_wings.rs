@@ -5540,6 +5540,8 @@ mod tests {
             AircraftId::V22,
             AircraftId::Av8,
             AircraftId::Yak141,
+            AircraftId::SeaHarrier,
+            AircraftId::X32,
         ] {
             let profile = || crate::test_support::powered_profile(id);
             let (mut wings, mut targets) = led_wing_of(1, &[], 3_000., profile);

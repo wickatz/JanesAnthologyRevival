@@ -19,7 +19,12 @@ const ROTORS: [AircraftId; 4] = [
     AircraftId::Ch47,
     AircraftId::V22,
 ];
-const JETS: [AircraftId; 2] = [AircraftId::Av8, AircraftId::Yak141];
+const JETS: [AircraftId; 4] = [
+    AircraftId::Av8,
+    AircraftId::Yak141,
+    AircraftId::SeaHarrier,
+    AircraftId::X32,
+];
 
 /// A 3,000 ft strip at sea level, heading north; parking without anchors
 /// is then a few hundred feet up the strip from the landing point.

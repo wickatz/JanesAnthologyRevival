@@ -20,15 +20,15 @@ mod store_pairs;
 /// record why in `docs/baselines/ordnance-availability.md`, when the supported
 /// weapon list, the tank records or the aircraft change.
 const AIRCRAFT: usize = 42;
-const RECOVERED_STATIONS: usize = 14;
+const RECOVERED_STATIONS: usize = 16;
 const TANK_RECORDS: usize = 9;
-const WEAPON_PLACEMENTS: usize = 3411;
-const TANK_PLACEMENTS: usize = 180;
+const WEAPON_PLACEMENTS: usize = 3976;
+const TANK_PLACEMENTS: usize = 188;
 /// Station and novelty-record pairs the Cheat loading accepts and the normal
 /// loading refuses (A2G decision 16).
-const NOVELTY_PLACEMENTS: usize = 170;
+const NOVELTY_PLACEMENTS: usize = 208;
 /// Station and designator-pod pairs the normal rules accept (A2G decision 7).
-const POD_PLACEMENTS: usize = 65;
+const POD_PLACEMENTS: usize = 79;
 
 pub fn validate(data: &BTreeMap<String, Vec<u8>>) -> AppResult<()> {
     if AircraftId::ALL.len() != AIRCRAFT {
@@ -1252,6 +1252,6 @@ mod tests {
     #[test]
     fn the_pinned_counts_match_the_reviewed_roster() {
         assert_eq!(AircraftId::ALL.len(), AIRCRAFT);
-        assert_eq!(SUPPORTED_WEAPONS.len(), 78);
+        assert_eq!(SUPPORTED_WEAPONS.len(), 80);
     }
 }

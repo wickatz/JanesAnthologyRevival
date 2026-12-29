@@ -535,10 +535,12 @@ mod tests {
 
     #[test]
     fn damper_stops_the_rotation_and_leaves_the_attitude_where_it_was() {
-        for id in ROTORCRAFT
-            .into_iter()
-            .chain([AircraftId::Av8, AircraftId::Yak141])
-        {
+        for id in ROTORCRAFT.into_iter().chain([
+            AircraftId::Av8,
+            AircraftId::Yak141,
+            AircraftId::SeaHarrier,
+            AircraftId::X32,
+        ]) {
             let mut stub = Stub::new(id, StabilityLevel::Damper);
             stub.run([0., 1., 0.], 0.6);
             assert!(stub.rates[0] > 10_f64.to_radians(), "{id:?} rolls");
@@ -594,7 +596,12 @@ mod tests {
     fn the_puffer_damper_holds_full_stick_at_the_pt_rate() {
         // J2's control-law part: full stick settles at the PT puffRot
         // maximum (50 roll, 20 pitch and yaw), from the PT onset.
-        for id in [AircraftId::Av8, AircraftId::Yak141] {
+        for id in [
+            AircraftId::Av8,
+            AircraftId::Yak141,
+            AircraftId::SeaHarrier,
+            AircraftId::X32,
+        ] {
             for (axis, stick) in [(0, [0., 1., 0.]), (1, [1., 0., 0.]), (2, [0., 0., 1.])] {
                 let mut stub = Stub::new(id, StabilityLevel::Damper);
                 stub.run(stick, 8.);

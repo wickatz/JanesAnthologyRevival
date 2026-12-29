@@ -215,13 +215,15 @@ impl State {
 mod tests {
     use super::*;
     use tore_formats::aircraft::AircraftId;
-    const IDS: [AircraftId; 6] = [
+    const IDS: [AircraftId; 8] = [
         AircraftId::Av8,
         AircraftId::Yak141,
         AircraftId::V22,
         AircraftId::Ah64,
         AircraftId::Mi24,
         AircraftId::Ch47,
+        AircraftId::SeaHarrier,
+        AircraftId::X32,
     ];
     /// The synthetic record of `id`; the single-rotor helicopters and the
     /// V-22 carry their PT's flight numbers, since their rotors size their

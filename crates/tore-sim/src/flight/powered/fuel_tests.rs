@@ -159,7 +159,12 @@ fn planning_uses_a_steady_cruise_flow() {
 
 #[test]
 fn the_jets_and_aeroplanes_keep_the_records_flow() {
-    for id in [AircraftId::Av8, AircraftId::Yak141] {
+    for id in [
+        AircraftId::Av8,
+        AircraftId::Yak141,
+        AircraftId::SeaHarrier,
+        AircraftId::X32,
+    ] {
         let s = hover(id, 1_000.);
         assert!(s.rotor_fuel().is_none());
         assert!(s.rotorcraft_fuel_flow().is_none());

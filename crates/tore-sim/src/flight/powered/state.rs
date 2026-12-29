@@ -522,7 +522,12 @@ pub(crate) mod tests {
         let step = |down| Lift(LiftCommand::NozzleStep { down });
         let preset = |p| Lift(LiftCommand::NozzlePreset(p));
         let degrees = |s: &State| (s.lift_controls.vector_pitch * 100.).round();
-        for id in [AircraftId::Av8, AircraftId::Yak141] {
+        for id in [
+            AircraftId::Av8,
+            AircraftId::Yak141,
+            AircraftId::SeaHarrier,
+            AircraftId::X32,
+        ] {
             let mut jet = hybrid(id);
             // J3: Shift+X for the vertical takeoff, Z three times at 500 ft
             // (60 degrees), Shift+Z past stall speed (0).
