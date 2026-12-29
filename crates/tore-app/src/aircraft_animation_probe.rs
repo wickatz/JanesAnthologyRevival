@@ -326,7 +326,7 @@ fn moving_parts(airframe: &Airframe, neutral: &State, out: &Path) -> AppResult<(
                 (format!("nacelles {:.1} degrees", s.nacelle_degrees()), s)
             })
             .into(),
-        AircraftId::Av8 | AircraftId::Yak141 => [0., 90., 100.]
+        AircraftId::Av8 | AircraftId::Yak141 | AircraftId::SeaHarrier => [0., 90., 100.]
             .map(|degrees| {
                 let mut s = neutral.clone();
                 // The nozzles' full travel (the PT's stop, 100 degrees).

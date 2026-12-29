@@ -329,7 +329,10 @@ impl Ordnance {
             .filter(|w| supported(&w.source))
             // The novelty bombs show only under Cheat loading (decision 16).
             .filter(|w| !novelty(&w.source) || load.cheat)
-            .filter(|w| w.source != "SUU16.JT" || !load.configuration.gun_pods.is_empty())
+            // A gun pod only where the aircraft carries that pod.
+            .filter(|w| {
+                !tore_sim::combat::live::is_gun_pod(w) || load.aircraft.mounts_gun(&w.source)
+            })
             .filter(|w| {
                 load.cheat
                     || (0..load.hardpoints.len()).any(|i| (1..32767).contains(&load.capacity(i, w)))
@@ -2716,7 +2719,7 @@ fn validate_removed_stores(
                 .stations
                 .iter()
                 .zip(&quantities)
-                .filter(|(s, _)| !s.internal && s.weapon.source != "SUU16.JT")
+                .filter(|(s, _)| !s.internal && !tore_sim::combat::live::is_gun_pod(&s.weapon))
                 .map(|(s, n)| s.weapon.carried_weight_lb() * f64::from(*n))
                 .sum::<f64>()
                 + f64::from(combat.state.own().configuration().external_equipment_lbs);

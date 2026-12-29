@@ -19,6 +19,17 @@ pub const RAFALE_CENTER: usize = 9;
 /// the row's stores and does not add a station.
 pub const F4B_POD_ROW: usize = 3;
 
+/// Weapon records that are a gun in an external pod: the SUU-16 and the
+/// Sea Harrier's ADEN pod. The pod hangs on its station and its rounds are
+/// counted per pod.
+pub const GUN_POD_RECORDS: [&str; 2] = ["SUU16.JT", "ADEN.JT"];
+
+/// Whether the weapon record named `source` is a gun pod
+/// ([`GUN_POD_RECORDS`]).
+pub fn is_gun_pod_record(source: &str) -> bool {
+    GUN_POD_RECORDS.contains(&source)
+}
+
 /// The source row of aircraft `id` that takes a gun pod in place of its
 /// stores, if any. Only the F-4B's: the F-4J's pod is its own fixed row, and
 /// the F-4E and F-4G are built with a gun (an open question for John).

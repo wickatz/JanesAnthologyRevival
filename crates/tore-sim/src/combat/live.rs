@@ -652,7 +652,7 @@ impl Configuration {
                     .gun_pods
                     .iter()
                     .find(|pod| pod.station == station)
-                    .filter(|_| self.stations[station].weapon.source == "SUU16.JT")
+                    .filter(|_| is_gun_pod(&self.stations[station].weapon))
                     .map_or_else(
                         || pod_rounds(&self.stations[station].weapon),
                         |pod| u32::from(pod.rounds_per_pod),
@@ -873,7 +873,7 @@ impl Configuration {
             };
             let mut weapon = Weapon::parse(name, &read(name)?)?;
             super::gunship::apply_tore_record(&mut weapon);
-            if name == "SUU16.JT" {
+            if tore_formats::aircraft::stations::is_gun_pod_record(name) {
                 let equipment = tore_formats::aircraft::Equipment::parse(name, &read(name)?)?;
                 gun_pods.push(GunPod::of(
                     stations.len(),
@@ -931,6 +931,7 @@ impl Configuration {
                 AircraftId::F117 => ["PAVEWA3.JT"].contains(&name),
                 AircraftId::B2 => ["MK82.JT", "PAVEWA3.JT"].contains(&name),
                 AircraftId::X29 => ["AIM120.JT", "AIM9X.JT", "M61.JT"].contains(&name),
+                AircraftId::SeaHarrier => ["ADEN.JT", "AIM120.JT", "AIM9M.JT"].contains(&name),
             };
             if weapon.movement.acceleration > i32::MAX / 256
                 || weapon.movement.deceleration > i32::MAX / 256
@@ -952,7 +953,8 @@ impl Configuration {
                 count: h.count as u16,
                 // Source bit 8 fixes the loading slot; the reviewed SUU16 pod
                 // is still separate external hardware rather than an internal gun.
-                internal: h.flags & 8 != 0 && name != "SUU16.JT",
+                internal: h.flags & 8 != 0
+                    && !tore_formats::aircraft::stations::is_gun_pod_record(name),
             });
         }
         // Preserve every existing default-JT index. Additional source rows
@@ -982,7 +984,7 @@ impl Configuration {
                     || hardpoint != 6
                     || super::ballistics::is_bomb(weapon)
                     || super::guided::is_glide_bomb(weapon))
-                    && weapon.source != "SUU16.JT"
+                    && !is_gun_pod(weapon)
                     && (1..32767).contains(
                         &source_station.allowed_count(super::loading::Store::weapon(weapon), false),
                     )
@@ -1116,7 +1118,7 @@ impl Configuration {
             + f64::from(external_equipment_lbs)
             + stations
                 .iter()
-                .filter(|s| !s.internal && s.weapon.source != "SUU16.JT")
+                .filter(|s| !s.internal && !is_gun_pod(&s.weapon))
                 .map(|s| f64::from(s.weapon.weight) * f64::from(s.count))
                 .sum::<f64>();
         let wreck_power = crate::wreck::Power::symmetric(
@@ -2068,7 +2070,7 @@ impl Ownship {
                 if !s.internal && !external {
                     return 0;
                 }
-                if s.weapon.source == "SUU16.JT" {
+                if is_gun_pod(&s.weapon) {
                     config
                         .gun_pods
                         .iter()
@@ -2286,7 +2288,7 @@ impl Ownship {
                 .stations
                 .iter()
                 .zip(&self.ammo)
-                .filter(|(s, _)| !s.internal && s.weapon.source != "SUU16.JT")
+                .filter(|(s, _)| !s.internal && !is_gun_pod(&s.weapon))
                 .map(|(s, count)| {
                     // A rocket pod's weight is the full pod's; each rocket
                     // fired takes its share (fitted: retail's store weight
@@ -6885,11 +6887,12 @@ pub fn motor_powered(w: &Weapon, p: &Projectile, now: u16) -> bool {
     phase == super::EnginePhase::Powered
 }
 
-/// The SUU-16 gun pod: an external store that fires a gun, hung under the
-/// aircraft and drawn there, its hardware mass kept until it is removed
-/// (the F-4J's default station, the F-4B's centreline option).
+/// A gun pod: an external store that fires a gun, hung under the aircraft
+/// and drawn there, its hardware mass kept until it is removed (the SUU-16 on
+/// the F-4J's default station and as the F-4B's centreline option, the Sea
+/// Harrier's pair of ADEN pods).
 pub fn is_gun_pod(w: &Weapon) -> bool {
-    w.source == "SUU16.JT"
+    tore_formats::aircraft::stations::is_gun_pod_record(&w.source)
 }
 /// Whether `w` is a gun: an aircraft's gun record or a surface gun of the AAA
 /// tuning table. Gun rounds are hit-tested against the aircraft volume, spread

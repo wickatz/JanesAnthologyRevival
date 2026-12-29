@@ -80,7 +80,7 @@ pub fn roster_probe(
                                 .gun_pods
                                 .iter()
                                 .find(|pod| pod.station == index)
-                                .filter(|_| imported.weapon.source == "SUU16.JT")
+                                .filter(|_| live::is_gun_pod(&imported.weapon))
                                 .map_or_else(
                                     || live::pod_rounds(&imported.weapon),
                                     |pod| u32::from(pod.rounds_per_pod),

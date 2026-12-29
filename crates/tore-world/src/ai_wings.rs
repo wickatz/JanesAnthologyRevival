@@ -599,7 +599,7 @@ pub(crate) fn station_specs_loaded(
                 .gun_pods
                 .iter()
                 .find(|pod| pod.station == index)
-                .filter(|_| w.source == "SUU16.JT")
+                .filter(|_| live::is_gun_pod(w))
                 .map_or_else(|| live::pod_rounds(w), |pod| u32::from(pod.rounds_per_pod));
         // An empty station is the same record with no rounds.
         let mut spec = if gun {
@@ -622,7 +622,7 @@ pub(crate) fn station_specs_loaded(
         // A rocket pod's weight is the full pod's: each rocket takes its share.
         // The same carried mass as a player's loadout (`carried_weight_lb`),
         // so one loadout weighs the same under the AI and a human.
-        spec.external_round_lbs = if station.internal || w.source == "SUU16.JT" {
+        spec.external_round_lbs = if station.internal || live::is_gun_pod(w) {
             0.0
         } else {
             w.carried_weight_lb() / f64::from(live::pod_rounds(w))

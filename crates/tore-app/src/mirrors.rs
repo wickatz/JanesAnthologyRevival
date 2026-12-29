@@ -27,6 +27,7 @@ pub(crate) fn seeds(id: AircraftId) -> Option<[Option<[usize; 2]>; 3]> {
         "AV8" => [s(640, 40), s(204, 257), s(1064, 257)],
         "SU35" => [s(640, 40), s(203, 297), s(1075, 297)],
         "F29" => [s(642, 58), s(118, 347), s(1158, 347)],
+        "SEA" => [s(628, 38), s(234, 220), s(1018, 220)],
         "A7" => [s(641, 35), s(120, 304), s(1161, 304)],
         "F104" => [None, s(231, 232), s(1049, 232)],
         "SU33" => [None, s(176, 195), s(1103, 195)],
@@ -297,7 +298,7 @@ mod tests {
         family(&[Su27, Av8, F15]);
         family(&[Mig29, Su25, Mig23, Mi24, Su33]);
         family(&[F104, A10]);
-        for id in [F18, F14, Rafale, Su35, A7, Yak141, X29] {
+        for id in [F18, F14, Rafale, Su35, A7, Yak141, X29, SeaHarrier] {
             assert!(seeds(id).is_some(), "{id:?}");
         }
         // The F-16, F-22, X-31, MiG-17, MiG-21 and AC-130 pictures have no

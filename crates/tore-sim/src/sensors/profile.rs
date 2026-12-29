@@ -195,8 +195,8 @@ impl Generation {
     /// associated radar preset or the airframe year.
     pub fn for_record(record: &str) -> Option<Self> {
         match record.to_ascii_uppercase().as_str() {
-            "F4.ECM" | "MIG21.ECM" | "AV8.ECM" | "YAK141.ECM" | "KA50.ECM" | "A7.ECM"
-            | "F104.ECM" => Some(Self::Early),
+            "F4.ECM" | "MIG21.ECM" | "AV8.ECM" | "SEAHAR.ECM" | "YAK141.ECM" | "KA50.ECM"
+            | "A7.ECM" | "F104.ECM" => Some(Self::Early),
             "F14.ECM" | "MIG29.ECM" | "SU24.ECM" | "AC130.ECM" | "B52.ECM" | "A10.ECM" => {
                 Some(Self::Transitional)
             }

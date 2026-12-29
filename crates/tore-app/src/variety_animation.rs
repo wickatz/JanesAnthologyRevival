@@ -235,6 +235,13 @@ fn specification(id: Id) -> Option<Spec> {
                 ],
                 1. / 3.,
             ),
+            Id::SeaHarrier => (
+                17422,
+                270,
+                &[0x53f0, 0x53fc, 0x5402],
+                &[(0x53f0, Part::Gear, 12)],
+                1. / 3.,
+            ),
             _ => return None,
         };
     Some(Spec {

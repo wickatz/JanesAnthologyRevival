@@ -359,7 +359,7 @@ impl PoweredLift {
     pub fn for_aircraft(a: &Aircraft, c: &Configuration) -> Option<Self> {
         use AircraftId::*;
         let kind = match a.id {
-            Av8 | Yak141 => LiftKind::VectorJet,
+            Av8 | Yak141 | SeaHarrier => LiftKind::VectorJet,
             V22 => LiftKind::Tiltrotor,
             Ah64 | Mi24 | Ch47 => LiftKind::Helicopter,
             _ => return None,
@@ -379,6 +379,7 @@ fn body(id: AircraftId) -> Option<BodyParameters> {
     use AircraftId::*;
     let radii_of_gyration_ft = match id {
         Av8 => [4.5, 8.5, 9.5],
+        SeaHarrier => [4.3, 8.3, 9.2],
         Yak141 => [4.5, 11., 12.],
         V22 => [9., 10., 12.5],
         Ah64 => [3.2, 8.5, 8.3],
@@ -664,6 +665,11 @@ fn jet(a: &Aircraft) -> Option<JetParameters> {
     // level, and a 1,000 lb store takes the hover away (test J13).
     let (vertical_efficiency, lift_engines, span_ft, intake_arm_ft, half_track_ft) = match a.id {
         Av8 => (0.75, None, 30.33, 9., 8.5),
+        // Published span 25 ft 3 in. The efficiency is Fit: the PT's 21,500
+        // lbf lifts the clean aircraft with full internal fuel (18,060 lb)
+        // with 9.5 percent to spare, and a full weapon load takes the hover
+        // away. The outriggers of the shape stand 12 ft out.
+        SeaHarrier => (0.92, None, 25.25, 9., 12.),
         Yak141 => (
             0.92,
             Some(LiftEngines {
@@ -760,7 +766,7 @@ fn targets(id: AircraftId) -> Option<HandlingTargets> {
     use AircraftId::*;
     let hover_rates_degrees_per_second = match id {
         // PT `puffRot` maxima.
-        Av8 | Yak141 => [50., 20., 20.],
+        Av8 | Yak141 | SeaHarrier => [50., 20., 20.],
         V22 => [45., 30., 30.],
         // PT roll and yaw, pitch Fit.
         Ah64 => [90., 45., 90.],
@@ -786,14 +792,14 @@ mod tests {
     }
 
     #[test]
-    fn the_six_carry_the_parameters_of_their_kind_and_no_other_aircraft_does() {
+    fn the_powered_lift_aircraft_carry_the_parameters_of_their_kind_and_no_other_aircraft_does() {
         use AircraftId::*;
         for id in AircraftId::SELECTABLE {
             if super::super::VarietyFlightModel::identity(id).is_none() {
                 continue;
             }
             let Some(lift) = lift(id) else {
-                assert!(!matches!(id, Av8 | Yak141 | V22 | Ah64 | Mi24 | Ch47));
+                assert!(!id.is_powered_lift());
                 continue;
             };
             assert!(

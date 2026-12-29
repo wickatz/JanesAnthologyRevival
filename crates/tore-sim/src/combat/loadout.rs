@@ -174,7 +174,7 @@ impl Loadout {
                     .any(|t| t.quantity > 0 && slots.get(t.hardpoint) == Some(&Some(pod.station)))
         });
         for pod in &mut self.configuration.gun_pods {
-            pod.quantity = if self.configuration.stations[pod.station].weapon.source == "SUU16.JT" {
+            pod.quantity = if live::is_gun_pod(&self.configuration.stations[pod.station].weapon) {
                 self.quantities[pod.station]
             } else {
                 0
@@ -464,12 +464,13 @@ impl Loadout {
         }
         // The reviewed pod contract is limited to source-installed gun-pod
         // stations. Unrelated rocket launchers keep their existing semantics.
-        if w.source == "SUU16.JT"
-            && !self
+        if live::is_gun_pod(w)
+            && (!self
                 .configuration
                 .gun_pods
                 .iter()
                 .any(|pod| pod.station == slot)
+                || !self.aircraft.mounts_gun(&w.source))
         {
             return 0;
         }
@@ -492,8 +493,17 @@ impl Loadout {
             .unwrap_or(0)
             .max(0)
             // One pod a station, whatever the row's own capacity and weight
-            // class allow (the F-4B's centreline row holds four Sidewinders).
-            .min(if live::is_gun_pod(w) { 1 } else { i32::MAX })
+            // class allow (the F-4B's centreline row holds four Sidewinders),
+            // or the pods the row itself is recorded with (the Sea Harrier's
+            // pair).
+            .min(if live::is_gun_pod(w) {
+                self.hardpoints
+                    .get(slot)
+                    .filter(|h| h.store.as_deref() == Some(&w.source))
+                    .map_or(1, |h| h.count)
+            } else {
+                i32::MAX
+            })
     }
     /// How many of a designator pod station `slot` takes: one where the
     /// retail equipment rule allows it (a pod station, flag 0x400, within
@@ -651,7 +661,7 @@ impl Loadout {
                 .stations
                 .iter()
                 .zip(&self.quantities)
-                .filter(|(s, _)| !s.internal && s.weapon.source != "SUU16.JT")
+                .filter(|(s, _)| !s.internal && !live::is_gun_pod(&s.weapon))
                 .map(|(s, n)| s.weapon.carried_weight_lb() * f64::from(*n))
                 .sum::<f64>()
     }
@@ -733,7 +743,7 @@ impl Loadout {
         }
         let mut derived = self.configuration.clone();
         for pod in &mut derived.gun_pods {
-            pod.quantity = if derived.stations[pod.station].weapon.source == "SUU16.JT" {
+            pod.quantity = if live::is_gun_pod(&derived.stations[pod.station].weapon) {
                 self.quantities[pod.station]
             } else {
                 0
@@ -804,6 +814,7 @@ pub const SUPPORTED_WEAPONS: &[&str] = &[
     "GAU8.JT",
     "GSH30.JT",
     "SUU16.JT",
+    "ADEN.JT",
     "T12_4.JT",
     "T30_1.JT",
     // A2G round, X1: free-fall, retarded and pack bombs, cluster bombs and

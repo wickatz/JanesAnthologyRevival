@@ -124,6 +124,8 @@ pub fn pod_body(source: &str) -> [f64; 2] {
         // The SUU-16/A: about 16 ft by 22 in, public data (2026-10-16); the
         // game's record has no shape.
         "SUU16.JT" => [SUU16_LENGTH, 1.8],
+        // The Sea Harrier's ADEN pod (fitted; the game's record has no shape).
+        "ADEN.JT" => [11., 1.4],
         _ => POD_BODY,
     }
 }

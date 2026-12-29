@@ -4495,7 +4495,7 @@ fn carried_loadout(
                     .gun_pods
                     .iter()
                     .find(|pod| pod.station == index)
-                    .filter(|_| station.weapon.source == "SUU16.JT")
+                    .filter(|_| tore_sim::combat::live::is_gun_pod(&station.weapon))
                     .map_or_else(
                         // A rocket pod's rockets are `projsInPod` a pod.
                         || {

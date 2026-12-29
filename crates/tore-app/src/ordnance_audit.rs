@@ -19,7 +19,7 @@ mod store_pairs;
 /// partial import cannot pass with fewer checks. Raise these on purpose, and
 /// record why in `docs/baselines/ordnance-availability.md`, when the supported
 /// weapon list, the tank records or the aircraft change.
-const AIRCRAFT: usize = 40;
+const AIRCRAFT: usize = 41;
 const RECOVERED_STATIONS: usize = 14;
 const TANK_RECORDS: usize = 9;
 const WEAPON_PLACEMENTS: usize = 3411;
@@ -267,9 +267,12 @@ pub fn validate(data: &BTreeMap<String, Vec<u8>>) -> AppResult<()> {
             for weapon in &weapons {
                 // The reviewed gun-pod mounts are the source-default SUU16 (the
                 // F-4J's) and the F-4B's centreline row.
-                if weapon.source == "SUU16.JT"
-                    && source.store.as_deref() != Some("SUU16.JT")
-                    && tore_formats::aircraft::stations::gun_pod_row(id) != Some(hardpoint)
+                let pod = tore_sim::combat::live::is_gun_pod(weapon);
+                let own_pod = pod && source.store.as_deref() == Some(weapon.source.as_str());
+                if pod
+                    && !own_pod
+                    && !(id.gun_pods().contains(&weapon.source.as_str())
+                        && tore_formats::aircraft::stations::gun_pod_row(id) == Some(hardpoint))
                 {
                     continue;
                 }
@@ -281,7 +284,9 @@ pub fn validate(data: &BTreeMap<String, Vec<u8>>) -> AppResult<()> {
                             .is_some_and(|donor| source.store.as_deref() == Some(donor)),
                 );
                 // One pod a station, whatever the row's own capacity.
-                let expected = if weapon.source == "SUU16.JT" {
+                let expected = if own_pod {
+                    expected.min(source.count)
+                } else if pod {
                     expected.min(1)
                 } else {
                     expected
@@ -490,7 +495,8 @@ fn check_catalog(
     // Cheat loading lists every supported weapon, other aircraft's too; the
     // gun pod only where the aircraft has one.
     for name in SUPPORTED_WEAPONS {
-        let listed = *name != "SUU16.JT" || !standard.configuration.gun_pods.is_empty();
+        let listed = !tore_formats::aircraft::stations::is_gun_pod_record(name)
+            || standard.aircraft.mounts_gun(name);
         if cheat.iter().any(|n| n == name) != listed {
             return Err(format!("{pt} Cheat catalog and {name} disagree").into());
         }
@@ -1060,7 +1066,7 @@ fn check_f16_tip(
             )
             .max(0)
         };
-        let expected = if weapon.source == "SUU16.JT" {
+        let expected = if tore_sim::combat::live::is_gun_pod(&weapon) {
             0
         } else {
             expected
