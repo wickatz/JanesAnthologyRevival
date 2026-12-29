@@ -683,8 +683,12 @@ def write(config, parts, source, out):
     middle = (nose + tail) / 2 + scale * (low[0] + high[0]) / 2
     if "middle" in config:
         middle = config["middle"]
-    # Rotors can reach below the wheels.
-    lift = ground - scale * config.get("wheels_at", everything[..., 2].min())
+    lowest = everything[..., 2].min()
+    if config.get("rotors_low"):
+        # Rotors can reach below the wheels.
+        geared = lambda part: part[1] or any(s.channel == "gear" for s in part[0])
+        lowest = min(p[0][..., 2].min() for p, part in zip(placed, parts) if geared(part))
+    lift = ground - scale * lowest
     print(
         f"scale {scale:.3f} a metre (length wants {by_length:.3f}, span {by_span:.3f}, "
         f"true size {3 * FEET:.3f}), moved forward {middle:.1f} and up {lift:.1f}"

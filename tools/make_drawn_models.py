@@ -443,8 +443,9 @@ class Yak141:
         ], 3.08, (4.02, 1.12))
         # The turning nozzle: a ball in the casing and the tail pipe on it.
         r = 0.665
-        ball = [(r * math.sin(a), r * math.cos(a)) for a in np.linspace(-1.35, 0.25, 12)]
-        kit.lathe("nozzle", (self.pivot, 0, 0), (1, 0, 0), [*ball, (0.42, 0.625), (0.80, 0.56), (0.82, 0.54), (0.79, 0.52)], color=METAL)
+        ball = [(r * math.sin(a), r * math.cos(a)) for a in np.linspace(-1.569, 0.25, 14)]
+        kit.lathe("nozzle-ball", (self.pivot, 0, 0), (1, 0, 0), ball, color=METAL)
+        kit.lathe("nozzle", (self.pivot, 0, 0), (1, 0, 0), [ball[-1], (0.42, 0.625), (0.80, 0.56), (0.82, 0.54), (0.79, 0.52)], color=METAL)
         kit.lathe("burner", (self.pivot, 0, 0), (1, 0, 0), [(0.79, 0.52), (0.3, 0.56), (-0.25, 0.54), (-0.25, 0.01)], inside=True, color=HOT)
         for k in (0.18, 0.44):
             kit.lathe(f"nozzle-band{k}", (self.pivot, 0, 0), (1, 0, 0), [(k, 0.64), (k + 0.01, 0.665), (k + 0.05, 0.66), (k + 0.06, 0.62)], color=(0.22, 0.21, 0.21))

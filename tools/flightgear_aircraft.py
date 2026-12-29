@@ -1322,7 +1322,7 @@ AIRCRAFT = {
         "fit": (116, -139, 95, -39),
         # Its own size: the original was drawn half as large again.
         "scale": 9.843,
-        "wheels_at": -2.95,
+        "rotors_low": True,
         "drop": ["propblur*", "propdisc*"],
         "extra": crew(-9.6, 0.50, -2.35),
         # The nacelles stand upright in the source; the rotors turn on them.
