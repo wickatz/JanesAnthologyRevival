@@ -191,7 +191,7 @@ def slab(name, stations, front, back, thick=1.0, side=1, upright=False, tip=Fals
             points.append((a, h * side, across) if upright else (a, across * side, height + h))
     wide = len(points) // len(stations)
     triangles = grid(len(stations), wide)
-    for first, flip in ((0, True), ((len(stations) - 1) * wide, False)):
+    for first, flip in ((0, False), ((len(stations) - 1) * wide, True)):
         for i in range(1, wide - 1):
             t = (first, first + i, first + i + 1)
             triangles.append(t[::-1] if flip else t)

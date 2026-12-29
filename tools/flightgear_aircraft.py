@@ -245,6 +245,70 @@ def av8_shape(names, points):
     return p
 
 
+def seah_shape(names, points):
+    """The GR3's shape turned into the Sea Harrier FA2's: a raised cockpit, a
+    radar's round nose and a longer tail."""
+    p = points.copy()
+    x, y, z = points.T
+    p[:, 2] += 0.28 * ramp(-17.3, -16.0, x) * (1 - ramp(-14.3, -11.8, x)) * ramp(-6.25, -5.75, z)
+    p[:, 0] += 0.35 * ramp(-8.9, -7.4, x)
+    if names[-1] == "Nose":
+        t = np.clip((-16.87 - x) / 1.23, 0, 1)
+        middle = -6.36 + t * (z[t > 0.98].mean() + 6.36 if (t > 0.98).any() else 0)
+        was = np.maximum(np.hypot(y, z - middle), 1e-4)
+        # Rounder than the laser's cone, and full until close to the tip.
+        # Where the source is a cone from its root to its glass.
+        cone = np.interp(t, [0, 0.85, 1], [0.32, 0.115, 0.02])
+        full = 0.32 * (1 + 0.06 * np.sin(math.pi * t)) * (1 - t**2.2) ** 0.75
+        k = np.where(t > 0.99, 1, np.minimum(full / cone, 0.345 / was))
+        p[:, 1] = y * k
+        p[:, 2] = middle + (z - middle) * k
+        p[:, 0] = x - 0.30 * t
+    return p
+
+
+def seah_paint(image):
+    """The RAF's green and grey pattern in the Royal Navy's one dark sea grey."""
+    k = image.size[0] / 1400
+    p = np.asarray(image.convert("RGB")).astype(float)
+    level = p.mean(-1)
+    spread = np.ptp(p, axis=-1)
+    red, blue = p[..., 0], p[..., 2]
+    green = (p[..., 1] - blue > 25) & (p[..., 1] >= red - 12)
+    yellow = (red - blue > 60) & (p[..., 1] - blue > 60)
+    plain = (spread < 22) & (level > 105) & (level < 190)
+    base = np.array([112, 119, 126.0])
+    shade = np.where(green, level / 65, level / 139)[..., None].clip(0.55, 1.12)
+    out = np.where((green | yellow | plain)[..., None], base * np.where(yellow[..., None], 1, shade), p)
+    # Markings toned down.
+    hot = (red - blue > 90) & (red - p[..., 1] > 90)
+    cold = (blue - red > 50) & (blue - p[..., 1] > 40)
+    out = np.where(hot[..., None], (158, 112, 116), out)
+    out = np.where(cold[..., None], (72, 84, 112), out)
+
+    def over(box, only=None):
+        x0, y0, x1, y1 = (int(v * k) for v in box)
+        part = out[y0:y1, x0:x1]
+        part[:] = base if only is None else np.where(only[y0:y1, x0:x1, None], base, part)
+
+    # The serials, the walkway and the fin's number.
+    for box in (
+        (262, 66, 368, 106), (1038, 286, 1142, 326), (222, 668, 320, 734), (172, 732, 320, 798),
+        (536, 668, 680, 734), (536, 732, 628, 798), (930, 572, 974, 606), (1062, 572, 1108, 606),
+        # The laser's window and glass.
+        (1282, 22, 1300, 64), (1264, 72, 1282, 112), (1350, 84, 1388, 114),
+    ):
+        over(box)
+    near = np.asarray(Image.fromarray(red - blue > 25).convert("L").filter(ImageFilter.MaxFilter(7))) > 0
+    over((360, 985, 492, 1262), near)
+    image = Image.fromarray(out.clip(0, 255).astype(np.uint8))
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default(20 * k)
+    for x, y in ((315, 86), (1090, 306)):
+        draw.text((x * k, y * k), "ROYAL NAVY", font=font, fill=(48, 52, 58), anchor="mm")
+    return image
+
+
 def av8_root(side):
     """The leading edge extension between intake and wing."""
     points = [
@@ -655,6 +719,17 @@ OLIVE = (0.27, 0.28, 0.21)
 def plain_skin():
     """Paint is in the material colors; the format needs a skin all the same."""
     return Image.new("RGB", (64, 64), (255, 255, 255))
+
+
+def spirit_back(image):
+    """The B-2's back without the source's own joke badges and serials."""
+    image = image.convert("RGB")
+    base = image.getpixel((8, 8))
+    k = image.size[0] / 490
+    draw = ImageDraw.Draw(image)
+    for left, top, right, bottom in ((136, 198, 160, 220), (136, 268, 160, 292), (255, 214, 300, 278)):
+        draw.rectangle([v * k for v in (left, top, right, bottom)], fill=base)
+    return image
 
 
 def one_pilot(aft, up):
@@ -1369,6 +1444,62 @@ AIRCRAFT = {
         "glass_color": (0.16, 0.18, 0.18),
         "panels": 0.2,
     },
+    "su27c": {
+        "stem": "su27c",
+        "credit": ["Emmanuel Baranger, Su-33 for FlightGear, GPL (version 2 text supplied)", PILOT],
+        "mesh": "Models/su33.ac",
+        "animations": "Models/su33.xml",
+        "skins": ["texture.png"],
+        "skin_files": ["Models/texture.png"],
+        "fit": (138, -75, 79, -23),
+        "scale": 9.843,
+        "flame": ((8.73, -0.996, 1.198), (-60, -5.5, 13)),
+        # The game draws its own pylons with the weapons.
+        "drop": ["HDR*", "supports*", "*light"],
+        "extra": [one_pilot(-8.05, -0.75)],
+        "glass": ["vitres*"],
+        "glass_color": (0.16, 0.18, 0.18),
+        "panels": 0.2,
+    },
+    "f117": {
+        "stem": "f117",
+        "credit": ["Gijs de Rooy, F-117 for FlightGear, GPL (FGAddon)"],
+        "mesh": "Models/F-117.ac",
+        "animations": "Models/F-117.xml",
+        "skins": ["F_117_color_1.png", "F-117_wheel.png", "grid.png", "F_117_wheel_lines.png"],
+        "skin_files": ["Models/F_117_color_1.png", "Models/F-117_wheel.png", "Models/grid.png", "Models/F_117_wheel_lines.png"],
+        "controls": [(r"controls/baydoors/position-norm", "bay")],
+        "fit": (93, -96, 85, -21),
+        "scale": 9.843,
+        "extra": [one_pilot(-2.75, 0.45)],
+        "glass": ["CanopyGlass"],
+        "glass_color": (0.12, 0.11, 0.07),
+        "paint": [
+            (["*Wheel_0", "*Wheel_1"], (0.05, 0.05, 0.05)),
+            (["*Strut", "Mesh1[45]", "Mesh[45]"], (0.30, 0.31, 0.32)),
+        ],
+        "panels": 0.35,
+    },
+    "b2": {
+        "stem": "b2",
+        "credit": ["Markus Zojer, B-2 Spirit for FlightGear, GPL (FGAddon)"],
+        "mesh": "Models/spirit.ac",
+        "animations": "Models/b2-spirit.xml",
+        "skins": [
+            "spirit_tex.rgb", "spirit_d.rgb", "cockpit.rgb", "spirit_hightex.rgb", "spirit_tex_adv.rgb", "spirit_dl_sp.rgb",
+        ],
+        # The lettered doors get the plain paint, the back loses its cartoons.
+        "skin_files": [
+            "Models/spirit_tex.rgb", "Models/spirit_d.rgb", "Models/cockpit.rgb",
+            "Models/spirit_hightex.rgb", "Models/spirit_tex_adv.rgb", "Models/spirit_d.rgb",
+        ],
+        "adjust": {3: spirit_back},
+        "controls": [(r"sim/model/doors/bombbay/position-norm", "bay")],
+        "fit": (107, -87, 258, -33),
+        "scale": 9.843,
+        "drop": ["la_light*", "navlight*", "fuel_valve"],
+        "panels": 0.25,
+    },
     "su27": {
         **FLANKER,
         "stem": "su27",
@@ -1467,6 +1598,41 @@ AIRCRAFT = {
         },
         "smooth": ["main/*", "tail/*", "mast/*"],
         "glass_color": (0.09, 0.115, 0.105),
+        "panels": 0.8,
+    },
+    "seah": {
+        "stem": "seah",
+        "credit": [
+            "Petar Jedvaj, Andy Ross, Gary Brown and others, Harrier GR3 for FlightGear, GPL version 3, reshaped here into the Sea Harrier FA2",
+            PILOT,
+        ],
+        "mesh": "Models/Harrier-GR3.ac",
+        "animations": "Models/Harrier-GR3.xml",
+        "warp": seah_shape,
+        "hinge": ["?Aileron", "?Flap"],
+        "skins": ["Default.png"],
+        "skin_files": ["Models/Liveries/Default.png"],
+        "adjust": {0: seah_paint},
+        "added": [
+            rod(f"leg{side}", (-9.22, side * 3.38, -5.95), (-9.22, side * 3.38, -6.36), 0.075, (0.40, 0.42, 0.45))
+            for side in (-1, 1)
+        ],
+        "shows": [(["leg*"], "gear", 0.4, 1.1)],
+        "drop": ["Antenna", "Seat", "Pylon?"],
+        "extra": [("Models/pilot.ac", ["Pilot", "seat"], (-18.35, 0, -6.62))],
+        "moves": [
+            (["?FNozzle"], "turn", "nozzle", (-12.74, 0, -6.047), (0, 1, 0), [(0.0, math.radians(-90)), (120.0, math.radians(30))]),
+            (["?RNozzle"], "turn", "nozzle", (-10.763, 0, -6.129), (0, 1, 0), [(0.0, math.radians(-90)), (120.0, math.radians(30))]),
+        ],
+        # The source stands nose high, on compressed springs.
+        "lift": [
+            (["FrontTire", "Front*Strut", "FLandLight"], "gear", 0.23),
+            (["MiddleTires", "MStrut", "MAxle"], "gear", -0.22),
+            (["?Strut", "?DStrut", "?UStrut", "?Tire"], "gear", -0.24),
+        ],
+        "fit": (62, -88, 42, -21),
+        "scale": 9.843,
+        "glass_color": (0.42, 0.45, 0.47),
         "panels": 0.8,
     },
     "av8": {
