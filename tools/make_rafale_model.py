@@ -124,16 +124,23 @@ def airframe(source):
         elif name == "int_poste_pilotage" and i in (0, 4, 6, 7):
             soup("tub", t, texture=None, color=(0.055, 0.06, 0.06))
         elif name.startswith("tuyeres") and i == 3:
-            soup("nozzle", t, texture=None, color=METAL, crease=30)
-    soup("body", np.concatenate(body), crease=50)
+            # Without its insides, which close off one engine and not the other.
+            reach = lambda p: np.hypot(np.abs(p[..., 1]) - 0.5, p[..., 2])
+            soup("nozzle", t[(reach(t).min(1) > 0.36) & (reach(t.mean(1)) > 0.385)], texture=None, color=METAL, crease=30)
+    body = np.concatenate(body)
+    # The source's skin ends inside our jet pipes: move that out to their casing.
+    center = np.sign(body[..., 1]) * 0.5
+    reach = np.hypot(body[..., 1] - center, body[..., 2])
+    push = np.where((reach < 0.41) & (body[..., 0] > 12.7), 0.41 / np.maximum(reach, 1e-3), 1)
+    body = np.stack([body[..., 0], center + (body[..., 1] - center) * push, body[..., 2] * push], -1)
+    soup("body", body, crease=50)
     for name, t in fin:
         soup(name, t, crease=45)
     for side in (-1, 1):
         label = "r" if side > 0 else "l"
         lathe = lambda name, rows, **more: kit.lathe(f"{name}-{label}", (13.7, side * 0.5, 0), (1, 0, 0), rows, **more)
-        lathe("shroud", [(-0.02, 0.43), (0.25, 0.42), (0.62, 0.365), (0.63, 0.345), (0.60, 0.335)], color=METAL)
+        lathe("shroud", [(-0.95, 0.40), (-0.02, 0.43), (0.25, 0.42), (0.62, 0.365), (0.63, 0.345), (0.60, 0.335)], color=METAL)
         lathe("burner", [(0.60, 0.335), (0, 0.36), (-0.9, 0.36), (-0.9, 0.01)], inside=True, color=(0.09, 0.08, 0.08))
-        fan = [(5.9 - 13.7, 0.31), (7.6 - 13.7, 0.30), (7.6 - 13.7, 0.01)]
         rows = lambda a, b, count=5: [wing(y) for y in np.linspace(a, b, count)]
         slab = lambda name, *a, **more: kit.slab(f"{name}-{label}", *a, side=side, **more)
         slab("wing", rows(0.95, 1.45, 2), 0, 1, 0.52)
