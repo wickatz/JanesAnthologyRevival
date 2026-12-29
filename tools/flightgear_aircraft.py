@@ -245,25 +245,52 @@ def av8_shape(names, points):
     return p
 
 
+def fa2_nose(x):
+    """The Sea Harrier FA2's nose: half width, bottom and top at `x`, metres
+    aft. The radome is full for most of its length, blunt and a little drooped."""
+    s = np.clip((-16.87 - x) / 1.42, 0, 1)
+    round_ = (1 - s**2.2) ** 0.6
+    middle = -6.275 - 0.13 * s**1.5
+    aft = np.array([-16.87, -16.50, -16.00, -15.50])
+    behind = [np.interp(x, aft, v) for v in ((0.445, 0.455, 0.475, 0.480), (-6.785, -6.780, -6.770, -6.750), (-5.765, -5.690, -5.600, -5.550))]
+    ahead = 0.445 * round_, middle - 0.51 * round_, middle + 0.51 * round_
+    return tuple(np.where(x < -16.87, a, b) for a, b in zip(ahead, behind))
+
+
 def seah_shape(names, points):
     """The GR3's shape turned into the Sea Harrier FA2's: a raised cockpit, a
-    radar's round nose and a longer tail."""
+    full nose with a big blunt radome, and a longer tail."""
     p = points.copy()
     x, y, z = points.T
     p[:, 2] += 0.28 * ramp(-17.3, -16.0, x) * (1 - ramp(-14.3, -11.8, x)) * ramp(-6.25, -5.75, z)
     p[:, 0] += 0.35 * ramp(-8.9, -7.4, x)
     if names[-1] == "Nose":
         t = np.clip((-16.87 - x) / 1.23, 0, 1)
-        middle = -6.36 + t * (z[t > 0.98].mean() + 6.36 if (t > 0.98).any() else 0)
-        was = np.maximum(np.hypot(y, z - middle), 1e-4)
-        # Rounder than the laser's cone, and full until close to the tip.
-        # Where the source is a cone from its root to its glass.
-        cone = np.interp(t, [0, 0.85, 1], [0.32, 0.115, 0.02])
-        full = 0.32 * (1 + 0.06 * np.sin(math.pi * t)) * (1 - t**2.2) ** 0.75
-        k = np.where(t > 0.99, 1, np.minimum(full / cone, 0.345 / was))
-        p[:, 1] = y * k
-        p[:, 2] = middle + (z - middle) * k
-        p[:, 0] = x - 0.30 * t
+        # Its middle line and radii now, and the way round of each point.
+        middle = -6.36 - 0.045 * t
+        turn = np.arctan2(z - middle, y)
+        was = np.hypot(y, z - middle)
+        skin = np.interp(t, [0, 0.33, 0.6, 0.85, 1], [0.31, 0.29, 0.24, 0.19, 0.15])
+        cap = np.clip(was / skin, 0, 1)
+        # The glass at its tip becomes the last of the round end.
+        end = t > 0.985
+        cap = np.where(end, np.clip(was / max(was[end].max(), 1e-3) if end.any() else 1, 0, 1), 1)
+        share = np.where(end, 0.965 + 0.035 * (1 - cap**2) ** 0.5, 0.965 * np.minimum(t / 0.985, 1))
+        aft = -16.87 - 1.42 * share
+        wide, low, high = fa2_nose(aft)
+        p[:, 0] = aft
+        p[:, 1] = np.cos(turn) * wide
+        p[:, 2] = (low + high) / 2 + np.sin(turn) * (high - low) / 2
+    elif names[-1] == "Fuselage":
+        # The skin ahead of the cockpit fills out to meet it.
+        k = 1 - ramp(-16.4, -15.6, x)
+        aft = [-16.87, -16.76, -16.645, -16.52, -16.37, -15.6]
+        was = [np.interp(x, aft, v) for v in (
+            (0.324, 0.352, 0.375, 0.392, 0.420, 0.475), (-6.668, -6.677, -6.685, -6.693, -6.703, -6.750), (-6.054, -6.006, -5.952, -5.915, -5.910, -5.850),
+        )]
+        wide, low, high = fa2_nose(np.maximum(x, -16.87))
+        p[:, 1] = y * (1 + k * (wide / was[0] - 1))
+        p[:, 2] = p[:, 2] * (1 - k) + k * (low + (z - was[1]) / (was[2] - was[1]) * (high - low))
     return p
 
 
@@ -297,6 +324,8 @@ def seah_paint(image):
         (536, 668, 680, 734), (536, 732, 628, 798), (930, 572, 974, 606), (1062, 572, 1108, 606),
         # The laser's window and glass.
         (1282, 22, 1300, 64), (1264, 72, 1282, 112), (1350, 84, 1388, 114),
+        # The RAF squadron's badges.
+        (1218, 152, 1290, 180), (112, 372, 184, 402),
     ):
         over(box)
     near = np.asarray(Image.fromarray(red - blue > 25).convert("L").filter(ImageFilter.MaxFilter(7))) > 0
