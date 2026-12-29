@@ -25,7 +25,7 @@ use tore_sim::{
 const HEIGHT_FT: f64 = 4000.;
 
 /// The aircraft drawn, with a short file name each.
-const AIRCRAFT: [(AircraftId, &str); 25] = [
+const AIRCRAFT: [(AircraftId, &str); 26] = [
     (AircraftId::F18, "f18d"),
     (AircraftId::F16C, "f16c"),
     (AircraftId::F14, "f14"),
@@ -51,6 +51,7 @@ const AIRCRAFT: [(AircraftId, &str); 25] = [
     (AircraftId::Su33, "su33"),
     (AircraftId::F117, "f117"),
     (AircraftId::B2, "b2"),
+    (AircraftId::X29, "x29"),
 ];
 
 /// Camera eye and look point, feet right, up and forward of the aircraft,
