@@ -569,6 +569,13 @@ def assemble(config, source, materials, meshes, animations):
             else:
                 if step.channel != "gear" and match(mesh.names, config.get("hinge", [])):
                     step = rehinged(step, p)
+                if step.channel in config.get("without", []):
+                    continue
+                # The source's settings of a control, as this game's.
+                if step.channel in config.get("curves", {}):
+                    theirs, ours = config["curves"][step.channel]
+                    table = sorted((float(np.interp(x, theirs, ours)), y) for x, y in step.table)
+                    step = Step(step.kind, step.channel, step.pivot, step.axis, table)
                 # The control's own range in the source, where it is not 0 to 1.
                 if step.channel in config.get("ranges", {}):
                     low, high = config["ranges"][step.channel]

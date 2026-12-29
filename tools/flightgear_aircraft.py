@@ -1030,6 +1030,48 @@ FLANKER = {
 FLANKER_CREDIT = ["FGUK team and yanes19, Su-27SK for FlightGear, GPL (version 2 text supplied)", PILOT]
 
 
+def f35c_shape(names, points):
+    """The carrier version's wider and deeper wing and larger tailplanes."""
+    p = points.copy()
+    x, y, z = points.T
+    out = np.maximum(np.abs(y) - 1.7, 0) * (1 - ramp(0.62, 0.9, z))
+    p[:, 1] += np.sign(y) * out * 0.302
+    p[:, 0] += (x - 2.6) * 0.16 * np.minimum(out / 0.9, 1) * (1 - ramp(4.7, 5.2, x)) * ramp(-1.5, 0.0, x)
+    return p
+
+
+def navy_grey(image):
+    """The test squadron's near white, as the grey of the fleet."""
+    p = np.asarray(image.convert("RGB")).astype(float)
+    bright = (np.ptp(p, axis=-1) < 24)[..., None]
+    return Image.fromarray(np.where(bright, p * 0.70, p).astype(np.uint8))
+
+
+def f35_skins(paint):
+    return [f"Models/Liveries/{name}.png" for name in (paint, "Engine", "Gear")]
+
+
+F35 = {
+    "credit": ["Petar Jedvaj, Detlef Faber, F-GTUX, Stuart Cassie and Gary Brown, F-35B for FlightGear, GPL (version 3 text supplied)", PILOT],
+    "mesh": "Models/F-35B.ac",
+    "animations": "Models/F-35B.xml",
+    "more": [("Models/Gear.ac", "Models/Gear.xml"), ("Models/Engine.ac", "Models/Engine.xml")],
+    "skins": ["Default.png", "Engine.png", "Gear.png"],
+    "skin_files": f35_skins("Default"),
+    "controls": [(r"baydoors/position-norm", "bay"), (r"controls/engines/engine/mixture", "nozzle")],
+    # Its doors open first, and then the nozzle turns down.
+    "curves": {"nozzle": ([0, 0.5, 1], [95, 8, 0])},
+    "fit": (76, -78, 52.5, -13),
+    "scale": 9.843,
+    "drop": ["pylons", "lights", "fuel *", "antennas"],
+    "extra": [one_pilot(-7.55, -0.12)],
+    "glass": ["canopy"],
+    "glass_color": (0.42, 0.34, 0.18),
+    "panels": 0.2,
+}
+
+
+
 FLANKER_NOZZLE = (19.22, -0.19, 1.27)
 TILTING = ["moteur?", "moteur?_turbine", "trous[DG]", "glassmoteur?", "pale??", "piedpale??", "bol?"]
 
@@ -1934,5 +1976,31 @@ AIRCRAFT = {
             "*-vector": (7.35, 6.2, 0.7, 0.62, -0.74),
         },
         "panels": 1.1,
+    },
+    "f35a": {**F35, "stem": "f35a", "without": ["nozzle"]},
+    "f35b": {**F35, "stem": "f35b", "skin_files": f35_skins("VM11")},
+    "f35c": {
+        **F35,
+        "stem": "f35c",
+        "skin_files": f35_skins("VX9"),
+        "adjust": {0: navy_grey},
+        "without": ["nozzle"],
+        "warp": f35c_shape,
+        "fit": (76, -78, 64.5, -13),
+    },
+    "sr71": {
+        "stem": "sr71",
+        "credit": ["Emmanuel Baranger, SR-71 for FlightGear, GPL (version 2 text supplied)", PILOT],
+        "mesh": "Models/sr71.ac",
+        "animations": "Models/sr71.xml",
+        "skins": ["texture.png"],
+        "skin_files": ["Models/texture.png"],
+        "fit": (150, -160, 83.3, -30),
+        "scale": 9.843,
+        "drop": ["HDR*", "parachute"],
+        "extra": [one_pilot(-13.0, -1.75)],
+        "glass": ["vitre*"],
+        "glass_color": (0.16, 0.18, 0.18),
+        "panels": 0.2,
     },
 }

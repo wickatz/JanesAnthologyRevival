@@ -37,6 +37,8 @@ shading, pilots and paint corrections added.
 | f117 | F-117 | Gijs de Rooy | GPL as part of FGAddon, no text supplied |
 | seah | Harrier GR3 | Petar Jedvaj, Andy Ross, Gary Brown and others; reshaped into the Sea Harrier FA2 and painted by this project | GPL, version 3 text supplied |
 | su27c | Su-33 | Emmanuel Baranger | GPL, version 2 text supplied |
+| f35a, f35b, f35c | F-35B; the F-35C's larger wing shaped here | Petar Jedvaj, Detlef Faber, F-GTUX, Stuart Cassie, Gary Brown | GPL, version 3 text supplied |
+| sr71 | SR-71 | Emmanuel Baranger | GPL, version 2 text supplied |
 | f29, ast, f31, y141 | X-29, X-32 (after the game's own design), X-31 and Yak-141 | drawn here, no open model found | GPL-3.0 |
 | raf | "Dassault Rafale" body, fin, canopy and nozzles; wings, controls, wheels and paint made here | andertan, cut into parts by Benjamin Petit (github.com/benjaminpetit2006-glitch/atlas-avions) | CC BY 4.0 |
 | su25 | Su-25 | Petar Jedvaj, Stuart Cassie, Raptor, Gary Brown | GPL, version 3 |
