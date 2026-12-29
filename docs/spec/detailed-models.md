@@ -63,6 +63,7 @@ Controls are `flaps`, `aileron`, `elevator`, `rudder`, `brake`, `gear`, `bay`,
 - `radar`: a radar dish's angle in turns, six turns a minute.
 - `rotor-forward`, `rotor-right`: the main rotor disk's lean, radians.
 - `nozzle`: vectored nozzles, degrees down from straight aft.
+- `nacelle`: a tiltrotor's nacelles, degrees up from straight ahead.
 - `gun-heading-N`, `gun-elevation-N`: AC-130 mounts 0 to 2, radians.
 
 A vertex is 40 little-endian bytes: position and normal (three floats each),

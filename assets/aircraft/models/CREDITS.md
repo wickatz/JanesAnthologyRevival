@@ -32,7 +32,11 @@ shading, pilots and paint corrections added.
 | mig21 | MiG-21bis | Petar Jedvaj, David Culp, Raptor, Stuart Cassie, Gary Brown, pinto and others (github.com/l0k1/MiG-21bis) | GPL, version 3 |
 | mig23 | MiG-23ML | Tim Samedov, Daniel Overbeck, Sergei Salyshka; liveries Renaud Roquefort (github.com/xcvb85/MiG-23MLD) | GPL, version 3 |
 | mig29 | MiG-29 9-12, with a Fulcrum-C's back shaped here | Sergey Salov, Enrique Laso Leon (github.com/Mercenary-Mercury/MiG-29_9-12) | GPL, version 3 |
+| rafale | "Dassault Rafale" body, fin, canopy and nozzles; wings, controls, wheels and paint made here | andertan, cut into parts by Benjamin Petit (github.com/benjaminpetit2006-glitch/atlas-avions) | CC BY 4.0 |
+| su25 | Su-25 | Petar Jedvaj, Stuart Cassie, Raptor, Gary Brown | GPL, version 3 |
+| su27, su35 | Su-27SK; canards and taller fins for the first Su-35 added here | yanes19 and the FGUK team (github.com/yanes19/SU-27SK) | GPL, version 2 text supplied |
+| v22 | V-22 | Emmanuel Baranger, Maik Justus, Detlef Faber, Oliver Thurau (github.com/SammySkycrafts/V22-Osprey) | GPL, version 2 text supplied |
 
-The pilot in the A-4, A-7, AV-8B, F-4, F-14, F-15, F-16, F/A-18, F-22, F-104, Mi-24 and the MiGs is from the A-10.
+The pilot in the A-4, A-7, AV-8B, F-4, F-14, F-15, F-16, F/A-18, F-22, F-104, Mi-24, V-22, Rafale, Su-25 and the MiGs is from the A-10.
 Apart from the F-16, none of the FlightGear aircraft under version 2 states "or any
 later version" that we found: check that before distributing them with this GPL-3.0 program.

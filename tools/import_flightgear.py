@@ -201,7 +201,7 @@ class Step:
 
 def number(node, path, default=0.0):
     text = node.findtext(path)
-    return float(text) if text and text.strip() else default
+    return float(text.replace(",", ".")) if text and text.strip() else default
 
 
 def read_animations(path, extra):
@@ -498,6 +498,11 @@ def assemble(config, source, materials, meshes, animations):
             "keep" in config and not match(mesh.names, config["keep"])
         ):
             continue
+        # Whatever of a larger mesh lies wholly inside a box is left out.
+        for patterns, low, high in config.get("cut", []):
+            if match(mesh.names, patterns):
+                inside = ((mesh.points >= low) & (mesh.points <= high)).all(1)
+                mesh.surfaces = [s for s in mesh.surfaces if not inside[s.points].all()]
         p, n, uv, material = corners(mesh)
         if not len(p):
             continue
@@ -538,6 +543,12 @@ def assemble(config, source, materials, meshes, animations):
                 axis = np.array(axis, float)
                 axis = axis / np.linalg.norm(axis)
                 steps.append(Step(kind, channel, np.array(pivot, float), axis, table))
+        # Outermost of all, in this order: such as a nacelle and the rotor on it.
+        first = []
+        for patterns, kind, channel, pivot, axis, table in config.get("outer", []):
+            if match(mesh.names, patterns):
+                first.append(Step(kind, channel, np.array(pivot, float), np.array(axis, float), table))
+        steps = first + steps
         # Before all others: such as legs that must reach the same ground.
         for patterns, channel, rise in config.get("lift", []):
             if match(mesh.names, patterns):
@@ -672,7 +683,8 @@ def write(config, parts, source, out):
     middle = (nose + tail) / 2 + scale * (low[0] + high[0]) / 2
     if "middle" in config:
         middle = config["middle"]
-    lift = ground - scale * everything[..., 2].min()
+    # Rotors can reach below the wheels.
+    lift = ground - scale * config.get("wheels_at", everything[..., 2].min())
     print(
         f"scale {scale:.3f} a metre (length wants {by_length:.3f}, span {by_span:.3f}, "
         f"true size {3 * FEET:.3f}), moved forward {middle:.1f} and up {lift:.1f}"

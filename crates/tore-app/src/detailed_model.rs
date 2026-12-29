@@ -52,6 +52,8 @@ enum Channel {
     RotorTilt(usize),
     /// Vectored nozzles, degrees down from straight aft.
     Nozzle,
+    /// A tiltrotor's nacelles, degrees up from straight ahead.
+    Nacelle,
     /// A gunship mount's heading and elevation in radians.
     GunHeading(usize),
     GunElevation(usize),
@@ -85,6 +87,7 @@ impl Channel {
             "rotor-forward" => Self::RotorTilt(0),
             "rotor-right" => Self::RotorTilt(1),
             "nozzle" => Self::Nozzle,
+            "nacelle" => Self::Nacelle,
             "flaps" => Self::Flaps,
             "aileron" => Self::Aileron,
             "elevator" => Self::Elevator,
@@ -124,6 +127,7 @@ impl Channel {
                 s.lift_controls.rotors[0].tilt[axis].clamp(-limit, limit)
             }
             Self::Nozzle => s.nozzle_degrees(),
+            Self::Nacelle => s.nacelle_degrees(),
             Self::GunHeading(slot) => aim(slot)[0] * PI,
             Self::GunElevation(slot) => aim(slot)[1] * FRAC_PI_2,
             Self::Flaps => s.flaps,
@@ -679,6 +683,16 @@ mod tests {
         assert_eq!(heading.value(&s), -std::f32::consts::FRAC_PI_4);
         assert_eq!(Channel::parse("gun-heading-3"), None);
         assert_eq!(Channel::parse("gun-elevation-"), None);
+    }
+    #[test]
+    fn nacelles_follow_the_tiltrotors_own_angle() {
+        let nacelle = Channel::parse("nacelle").unwrap();
+        assert_eq!(nacelle.value(&state()), 0.);
+        let profile =
+            tore_world::test_support::powered_profile(tore_formats::aircraft::AircraftId::V22);
+        let mut s = State::new(&profile, [0.; 3]).unwrap();
+        s.lift_controls.conversion_actual = 90. / 97.5;
+        assert!((nacelle.value(&s) - 90.).abs() < 1e-4);
     }
     #[test]
     fn undersides_are_found_near_a_height_and_face_down() {

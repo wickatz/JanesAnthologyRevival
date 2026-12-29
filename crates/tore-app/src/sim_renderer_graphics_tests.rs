@@ -255,8 +255,16 @@ pub(crate) fn model_preview(model: &str, views: &str) {
         for line in views.lines() {
             let words: Vec<_> = line.split_whitespace().collect();
             let number = |i: usize| words[i].parse::<f64>().unwrap();
-            let mut state =
-                crate::flight::State::new(&tore_world::test_support::profile(), [0.; 3]).unwrap();
+            // Nacelles and nozzles turn only on aircraft that have them.
+            let powered = tore_world::test_support::powered_profile;
+            let profile = if line.contains(" nacelle=") {
+                powered(tore_formats::aircraft::AircraftId::V22)
+            } else if line.contains(" nozzle=") {
+                powered(tore_formats::aircraft::AircraftId::Yak141)
+            } else {
+                tore_world::test_support::profile()
+            };
+            let mut state = crate::flight::State::new(&profile, [0.; 3]).unwrap();
             (state.gear, state.flaps, state.brake) = (0., 0., 0.);
             state.engine = true;
             state.throttle = 0.;
@@ -276,6 +284,14 @@ pub(crate) fn model_preview(model: &str, views: &str) {
                     "engine" => state.engine = value > 0.,
                     "ticks" => state.ticks = value as u64,
                     "exhaust" => (state.exhaust, state.throttle) = (value, value),
+                    "nacelle" => state.lift_controls.conversion_actual = value / 97.5,
+                    "nozzle" => {
+                        state.lift_controls.vector_pitch_actual = 1.;
+                        let range = state.nozzle_degrees();
+                        state.lift_controls.vector_pitch_actual = value / range;
+                    }
+                    "rotor" => state.lift_controls.drive.rotor_turns = value,
+                    "power" => state.lift_controls.drive.rotor_speed = value,
                     "sweep" => state.speed = (400. + 300. * value) * 1.68781,
                     _ => panic!("{name}"),
                 }

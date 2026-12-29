@@ -724,6 +724,28 @@ def plate(name, color, outline, y, thick=0.012):
     return name, color, points, [tuple(range(count)), tuple(range(2 * count - 1, count - 1, -1)), *around]
 
 
+def vane(name, color, root, tip, thick):
+    """A small wing: `root` and `tip` are (front, back, right, up), `thick` its
+    greatest thickness at the root. Sharp behind, round in front."""
+    rows = [(0.0, 0.0), (0.03, 0.45), (0.12, 0.8), (0.35, 1.0), (0.7, 0.6), (1.0, 0.03)]
+    loop = [(t, h) for t, h in rows] + [(t, -h) for t, h in rows[:0:-1]]
+    count, points = len(loop), []
+    for share, (front, back, y, z) in ((1.0, root), (0.45, tip)):
+        points += [(front + t * (back - front), y, z + h * thick / 2 * share) for t, h in loop]
+    turn = 1 if tip[2] > root[2] else -1
+    faces = [(i, (i + 1) % count, count + (i + 1) % count, count + i)[::-turn] for i in range(count)]
+    faces.append(tuple(range(count, 2 * count))[::-turn])
+    return name, color, points, faces
+
+
+def flanker_e(names, points):
+    """The Su-27 into the first Su-35: taller fins with a square top."""
+    p = np.array(points, float)
+    fin = (np.abs(p[:, 1]) > 2.0) & (np.abs(p[:, 1]) < 2.35) & (p[:, 2] > 0.6) & (p[:, 0] > 13.5)
+    p[:, 2] += np.where(fin, (p[:, 2] - 0.6) * 0.11, 0)
+    return p
+
+
 def stamp(paint, art, where, across, up, width, detail=1.0):
     """Lays a badge twice as wide as high on the skin where `where` holds:
     `across` and `up` are metres from its middle, as one looks at it."""
@@ -827,6 +849,32 @@ def flogger_petal(i):
     offset = (6.40, 0.542 * math.sin(a), 0.542 * math.cos(a) - 0.10)
     return "Models/Nozzle/tile.ac", f"petal{i}", ["tile"], offset, lambda p: p @ x_tilt @ roll
 
+
+# What the Su-27 and the Su-35 share.
+FLANKER = {
+    "mesh": "Models/Su-27.ac",
+    "animations": "Models/SU-27.xml",
+    "skins": ["Su-27_Flanker_P01.png", "su-27gears.png"],
+    "scale": 9.843,
+    "drop": ["Pylon-*", "object.001"],
+    # The game draws its own pylons under the wings.
+    "cut": [
+        (["HULL_Hull_Upper.001"], (14.4, side * 6.48 - 0.1, 0.0), (16.4, side * 6.48 + 0.1, 0.37)) for side in (-1, 1)
+    ] + [
+        (["HULL_Hull_Upper.001"], (13.1, side * 4.85 - 0.1, -0.2), (15.7, side * 4.85 + 0.1, 0.36)) for side in (-1, 1)
+    ],
+    "lift": [(["UC_Nose_*"], "gear", -0.10), (["UC_Main_*"], "gear", 0.12)],
+    "extra": [one_pilot(2.45, -0.16)],
+    "glass": ["canopy.glass"],
+    "glass_color": (0.16, 0.18, 0.18),
+    "heat": {"EngineBlocks": (18.9, 18.2, 1.0, 1.27, -0.19)},
+    "panels": 0.2,
+}
+FLANKER_CREDIT = ["FGUK team and yanes19, Su-27SK for FlightGear, GPL (version 2 text supplied)", PILOT]
+
+
+FLANKER_NOZZLE = (19.22, -0.19, 1.27)
+TILTING = ["moteur?", "moteur?_turbine", "trous[DG]", "glassmoteur?", "pale??", "piedpale??", "bol?"]
 
 AIRCRAFT = {
     "f4": {
@@ -1222,6 +1270,72 @@ AIRCRAFT = {
             "Nozzle[LR]I*": (7.1, 6.0, 0.8, 0.84, -0.40),
         },
         "panels": 0.5,
+    },
+    "su25": {
+        "stem": "su25",
+        "credit": ["Petar Jedvaj, Stuart Cassie, Raptor and Gary Brown, Su-25 for FlightGear, GPL version 3", PILOT],
+        "mesh": "Models/Su-25.ac",
+        "animations": "Models/Su-25.xml",
+        "skins": ["Default.png"],
+        "skin_files": ["Models/Liveries/Russia.png"],
+        "fit": (84, -66, 77, -23),
+        "scale": 9.843,
+        # The game draws its own pylons with the weapons.
+        "drop": ["Pylon*", "Ladder", "LadderExtract"],
+        "extra": [one_pilot(-6.45, 1.17)],
+        "glass": ["CanopyGlass", "FrontGlass"],
+        "glass_color": (0.16, 0.18, 0.18),
+        "panels": 0.2,
+    },
+    "su27": {
+        **FLANKER,
+        "stem": "su27",
+        "credit": FLANKER_CREDIT,
+        "skin_files": ["Models/Liveries/USSRGv689IAP.png", "Models/su-27gears.png"],
+        "fit": (138, -75, 79, -23),
+        "flame": (FLANKER_NOZZLE, (-60, -5.5, 12.75)),
+    },
+    "su35": {
+        **FLANKER,
+        "stem": "su35",
+        "credit": FLANKER_CREDIT,
+        "skin_files": ["Models/Liveries/RusAF871FR.png", "Models/su-27gears.png"],
+        "fit": (132, -81, 74, -22),
+        "flame": (FLANKER_NOZZLE, (-59, -3.5, 12.5)),
+        "warp": flanker_e,
+        "added": [
+            vane(f"canard{side}", (0.30, 0.31, 0.37), (8.0, 9.75, side * 1.05, 0.30), (9.45, 10.15, side * 3.2, 0.30), 0.12)
+            for side in (-1, 1)
+        ],
+        "steps": [(["canard*"], "elevator", (9.1, 1.0, 0.30), (0, 1, 0), [(-1, -12), (1, 12)])],
+    },
+    "v22": {
+        "stem": "v22",
+        "credit": [
+            "Emmanuel Baranger, Maik Justus, Detlef Faber, Oliver Thurau, V-22 for FlightGear, GPL (version 2 text supplied)",
+            PILOT,
+        ],
+        "mesh": "Models/v22.ac",
+        "animations": "Models/v22.xml",
+        "skins": ["texture.png"],
+        "skin_files": ["Models/Liveries/2048x2048/high.png"],
+        "fit": (116, -139, 95, -39),
+        # Its own size: the original was drawn half as large again.
+        "scale": 9.843,
+        "wheels_at": -2.95,
+        "drop": ["propblur*", "propdisc*"],
+        "extra": crew(-9.6, 0.50, -2.35),
+        # The nacelles stand upright in the source; the rotors turn on them.
+        "outer": [
+            (TILTING, "turn", "nacelle", (-1.880, 0, 0.520), (0, 1, 0), [(0, -math.pi / 2), (97.5, math.radians(7.5))]),
+            *(
+                spun([f"pale{s}?", f"piedpale{s}?", f"bol{s}"], "rotor", (-1.574, y, 2.252), (0, 0, turn))
+                for s, y, turn in (("G", -7.041, -1), ("D", 7.041, 1))
+            ),
+        ],
+        "glass": ["vitres", "vitreporteH", "glassspots"],
+        "glass_color": (0.07, 0.08, 0.08),
+        "panels": 0.3,
     },
     "apa": {
         "stem": "apa",
