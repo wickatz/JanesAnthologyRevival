@@ -31,6 +31,11 @@ Stores hang from the model that is drawn. A pylon and its stores move, up to
 picture only: a release still starts at the simulated station. Wingtip rails stay
 where they are, and a model must not carry pylons of its own.
 
+Bay stores of the B-2 and F-117A move into the detailed model's bays the same
+way (`pylons::bay_shift`, fitted): the simulated bays follow the imported
+shapes, whose bellies are elsewhere. Upstream's drawn doors and bay linings are
+part of the imported shape, so they do not show over a detailed model.
+
 Skins are full color. The weather's palette effects are applied as the straight
 line through what they do to a dark and a light palette grey. Baked shade and an
 engine heat share come from the vertices. Paint marked for it gets panel seams,

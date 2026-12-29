@@ -543,8 +543,10 @@ pub fn vertices<'a>(
         }
         let model = authored(store);
         for place in places.iter().filter(|p| p.held) {
-            let (shift, drop) = seat(&place.pylon);
             let c = place.centre;
+            let (shift, drop) = moved
+                .and_then(|a| bay_shift(a.profile.id, store.hardpoint, c))
+                .map_or_else(|| seat(&place.pylon), |shift| (shift, 0.));
             let centre = at([c[0] + shift[0], c[1] + shift[1] - drop, c[2] + shift[2]]);
             let name = match store.look {
                 StoreLook::Store => store.shape.as_deref().filter(|_| shape.is_some()),
@@ -628,6 +630,24 @@ const TANK_PART: [f64; 2] = [13., 2.];
 
 /// The F-104's 170 US gallon wingtip tank, `TIPTANK`, length and diameter.
 const TIP_TANK: [f64; 2] = tore_sim::combat::store_sizes::TIP_TANK;
+/// How far a bay store at `centre` moves into the bays of the detailed B-2 and
+/// F-117A, feet right, up and forward (fitted, read from the models). The
+/// simulated bays follow the imported shapes, whose bellies are elsewhere: the
+/// detailed B-2's bays are 3.9 ft either side, 0.75 to 6 ft under the
+/// reference point, and the F-117A's 1.6 ft either side, 0.85 ft over it.
+/// A picture only, like [`detailed_shift`].
+fn bay_shift(id: AircraftId, row: impl Into<usize>, centre: Vector) -> Option<Vector> {
+    let row = row.into();
+    let mount = tore_sim::combat::bays::station(id, row)?;
+    let side = mount[0].signum();
+    match (id.source(), row) {
+        (AircraftId::B2, 5 | 6) => Some([3.9 * side - mount[0], -2.3, 0.]),
+        (AircraftId::B2, 7 | 8) => Some([3.9 * side - mount[0], -1.7, 0.]),
+        (AircraftId::F117, _) => Some([1.35 * side - mount[0], 0.05 - centre[1], 1.25]),
+        _ => None,
+    }
+}
+
 /// The middle of the detailed Mi-24's right wingtip launcher, at the bottom
 /// of its rails: feet right, up and forward.
 const HIND_LAUNCHER: Vector = [12.25, -6.51, -5.14];
