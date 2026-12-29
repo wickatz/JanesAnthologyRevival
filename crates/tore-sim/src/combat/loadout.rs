@@ -1006,14 +1006,10 @@ mod tests {
     /// default admits them, and their decoded carriers are outside
     /// [`AircraftId::ALL`]. docs/formats/aircraft-ordnance.md, "Cannon records
     /// nothing mounts".
-    const UNMOUNTED_GUNS: [&str; 6] = [
-        "20MM_4.JT",
-        "ADEN.JT",
-        "ADENIN.JT",
-        "BK27.JT",
-        "GAU13.JT",
-        "GSH6_23.JT",
-    ];
+    ///
+    /// Update (2026-12-29): the Sea Harrier and the X-32 carry ADEN and GAU13,
+    /// so four are left.
+    const UNMOUNTED_GUNS: [&str; 4] = ["20MM_4.JT", "ADENIN.JT", "BK27.JT", "GSH6_23.JT"];
 
     #[test]
     fn the_decoded_cannon_records_stay_hidden_and_no_registered_aircraft_mounts_them() {

@@ -1630,8 +1630,8 @@ fn wounded_aircraft_of_every_profile_defend_then_resume_recovery_without_hidden_
             let mut start = setup(1, 1, 0, [0., 8000., 0.], 0.);
             start.identity.aircraft = id;
             start.home_airport = None;
-            start.flight =
-                flight::State::new(&synthetic_profile(id), start.flight.position).unwrap();
+            start.flight = flight::State::new(&synthetic_profile(id), start.flight.position)
+                .unwrap_or_else(|e| panic!("{id:?}: {e}"));
             if researched {
                 start.flight.enable_research(1).unwrap();
             }

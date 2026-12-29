@@ -7061,7 +7061,13 @@ mod tests {
             AircraftId::Mig23 => "MiG-23",
             AircraftId::Su35 => "Su-35",
             AircraftId::F22 | AircraftId::F22n | AircraftId::Faxx => "F-22",
-            _ => id.reviewed_names().expect("reviewed variety identity").0,
+            _ => {
+                // The runtime variants keep names of their own.
+                crate::models::variety::VarietyFlightModel::identity(id)
+                    .or_else(|| id.reviewed_names())
+                    .expect("reviewed variety identity")
+                    .0
+            }
         }
         .into();
         profile.shape = format!("{}.SH", id.stem());

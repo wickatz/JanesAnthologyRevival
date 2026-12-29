@@ -28,12 +28,21 @@ pub struct VarietyFlightModel {
     /// [`crate::flight::powered::fuel::cruise_power`]): trimmed once here.
     pub cruise_power: Option<f64>,
 }
+/// The identity whose fitted figures `id` flies with: its own for the F-35s to
+/// the XR-10, which only borrow a donor's record, otherwise its source's.
+fn own_figures(id: AircraftId) -> AircraftId {
+    if tore_formats::aircraft::variants::of(id).is_some() {
+        id
+    } else {
+        id.source()
+    }
+}
 impl VarietyFlightModel {
     /// Exact reviewed PT identity, including shared F-4B/J shape references.
     pub fn identity(id: AircraftId) -> Option<(&'static str, &'static str)> {
         use AircraftId::*;
         // A variant (the Tornado IDS (Clean)) is its source's exact PT.
-        Some(match id.source() {
+        Some(match own_figures(id) {
             C130 => ("C-130", "C130.SH"),
             Ac130 => ("AC-130U", "AC130.SH"),
             E3 => ("E-3", "AWACS.SH"),
@@ -112,7 +121,7 @@ impl VarietyFlightModel {
             ));
         }
         use AircraftId::*;
-        let alignment_rate = match a.id.source() {
+        let alignment_rate = match own_figures(a.id) {
             // The B-52 takes the transports' 0.4, not the fighters' 0.7 (B52-8);
             // so do the Tu-160 (T160-8) and the Tu-95 (T95-8).
             C130 | Ac130 | E3 | Il76 | E2 | B52 | Tu160 | Tu95 => 0.4,
@@ -121,7 +130,7 @@ impl VarietyFlightModel {
             _ => 0.7,
         };
         // Fitted contact plane from reviewed deployed original gear geometry.
-        let clearance = match a.id.source() {
+        let clearance = match own_figures(a.id) {
             C130 => 14.,
             Ac130 => 40. / 3.,
             E3 => 38. / 3.,
@@ -1048,7 +1057,9 @@ pub(crate) mod tests {
             );
             assert_eq!(
                 c.tuning.thrust_lapse_feet != 70_000.,
-                listed(&[AircraftId::B52, AircraftId::Tu95]),
+                // The SR-71 and the XR-10 keep their thrust up high.
+                listed(&[AircraftId::B52, AircraftId::Tu95])
+                    || matches!(id, AircraftId::Sr71 | AircraftId::Xr10),
                 "{id:?}"
             );
             assert_eq!(
