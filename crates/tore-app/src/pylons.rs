@@ -69,6 +69,8 @@ const PYLON_WIDTH: f64 = 2. * tore_sim::combat::hardpoints::PYLON_HALF_WIDTH;
 const SINK: f64 = 0.02;
 /// A rack's bar's depth at the foot of its pylon, feet.
 const RACK_DEPTH: f64 = tore_sim::combat::hardpoints::RACK_DEPTH;
+/// The farthest sideways a wingtip store moves to a detailed model's tip, feet.
+const TIP_REACH: f64 = 4.;
 /// A short attachment plus the existing surface-following tolerance, feet.
 const NEAR_SURFACE: f64 = tore_sim::combat::hardpoints::PYLON_DEPTH + 1.5;
 
@@ -529,18 +531,22 @@ fn detailed_shift(
     ([x - p[0], height - surface, along], drop)
 }
 
-/// How far up a wingtip store moves so that it sits on the detailed model's
-/// tip as it sits on the imported one's.
+/// How far a wingtip store moves, feet right, up and forward, so that its body
+/// rests against the outside of the detailed model's own tip.
 fn detailed_tip_shift(airframe: &Airframe, pylon: &PylonPlace, dims: &Dims) -> Vector {
     let p = pylon.point;
-    let middle = p[2] + dims.middle;
-    let rise = airframe
-        .tip_edge(p[0], p[1], middle, dims.length / 4.)
-        .and_then(|[_, low, _]| {
-            let [height, _] = airframe.detailed_underside(p[0], middle, low)?;
-            Some(height - low)
-        });
-    [0., rise.unwrap_or(0.), 0.]
+    airframe
+        .detailed_tip(p[2] + dims.middle, p[1], dims.length / 4.)
+        .map(|[out, middle]| {
+            [
+                (out + dims.radius) * p[0].signum() - p[0],
+                middle - (p[1] + dims.top - dims.radius),
+                0.,
+            ]
+        })
+        // Farther off, that is not the tip this store belongs to.
+        .filter(|shift| shift[0].abs() <= TIP_REACH)
+        .unwrap_or([0.; 3])
 }
 
 /// What holds a pylon's `on` stores of `dims` up: the pylon slab from the

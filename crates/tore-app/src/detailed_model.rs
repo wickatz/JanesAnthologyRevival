@@ -142,6 +142,8 @@ impl Channel {
         }) as f32
     }
 }
+/// How far in from its outermost point a wingtip's height is measured, source units.
+const TIP_DEPTH: f32 = 1.5;
 enum Motion {
     /// Radians about a unit axis through a point.
     Turn { pivot: [f32; 3], axis: [f32; 3] },
@@ -384,16 +386,14 @@ impl Model {
         };
         Ok((model, skins))
     }
-    /// The height (source units) of the underside nearest `height`, no more
-    /// than `reach` away, over the point `right` and `forward`: where a pylon
-    /// meets this model. Wheels, rotors and whatever shows only sometimes do
-    /// not carry stores.
-    pub fn underside(&self, [right, forward]: [f32; 2], height: f32, reach: f32) -> Option<f32> {
+    /// The triangles that can hold a store: not wheels, rotors or whatever
+    /// shows only sometimes.
+    fn carrying(&self) -> impl Iterator<Item = [[f32; 3]; 3]> + '_ {
         let index = |i: u32| {
             let at = i as usize * 4;
             u32::from_le_bytes(std::array::from_fn(|b| self.indices[at + b]))
         };
-        let point = |i: u32| -> [f32; 3] {
+        let point = move |i: u32| -> [f32; 3] {
             let at = index(i) as usize * VERTEX_BYTES;
             std::array::from_fn(|k| {
                 f32::from_le_bytes(std::array::from_fn(|b| self.vertices[at + k * 4 + b]))
@@ -408,32 +408,70 @@ impl Model {
                     )
                 })
         };
+        self.parts
+            .iter()
+            .filter(carries)
+            .flat_map(|part| part.opaque.clone().step_by(3))
+            .map(move |first| [point(first), point(first + 1), point(first + 2)])
+    }
+    /// The right wingtip (source units) between two places fore and aft and no
+    /// more than `reach` above or below `height`: how far out it is, and the
+    /// middle of its height there.
+    pub fn tip(&self, forward: [f32; 2], height: f32, reach: f32) -> Option<[f32; 2]> {
+        let edges = || {
+            self.carrying()
+                .flat_map(|[a, b, c]| [[a, b], [b, c], [c, a]])
+                .filter_map(|[a, b]| {
+                    // The part of the edge between the two places.
+                    let along = b[1] - a[1];
+                    let [mut from, mut to] = [0f32, 1.];
+                    if along.abs() > 1e-6 {
+                        let ends = forward.map(|f| (f - a[1]) / along);
+                        from = from.max(ends[0].min(ends[1]));
+                        to = to.min(ends[0].max(ends[1]));
+                    } else if a[1] < forward[0] || a[1] > forward[1] {
+                        return None;
+                    }
+                    (from <= to)
+                        .then(|| [from, to].map(|t| [0, 2].map(|k| a[k] + (b[k] - a[k]) * t)))
+                })
+                .flatten()
+                .filter(|p| (p[1] - height).abs() <= reach)
+        };
+        let out = edges().map(|p| p[0]).reduce(f32::max)?;
+        let (low, high) = edges()
+            .filter(|p| p[0] > out - TIP_DEPTH)
+            .fold((f32::MAX, f32::MIN), |(l, h), p| (l.min(p[1]), h.max(p[1])));
+        Some([out, (low + high) / 2.])
+    }
+    /// The height (source units) of the underside nearest `height`, no more
+    /// than `reach` away, over the point `right` and `forward`: where a pylon
+    /// meets this model. Wheels, rotors and whatever shows only sometimes do
+    /// not carry stores.
+    pub fn underside(&self, [right, forward]: [f32; 2], height: f32, reach: f32) -> Option<f32> {
         let mut found: Option<f32> = None;
-        for part in self.parts.iter().filter(carries) {
-            for first in part.opaque.clone().step_by(3) {
-                let [a, b, c] = [point(first), point(first + 1), point(first + 2)];
-                // Twice the triangle's area seen from above; below zero when
-                // it faces down.
-                let cross = |p: [f32; 3], q: [f32; 3], x: f32, y: f32| {
-                    (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])
-                };
-                let area = cross(a, b, c[0], c[1]);
-                if area > -1e-4 {
-                    continue;
-                }
-                let share = [
-                    cross(b, c, right, forward) / area,
-                    cross(c, a, right, forward) / area,
-                    cross(a, b, right, forward) / area,
-                ];
-                if share.iter().any(|s| *s < 0.) {
-                    continue;
-                }
-                let at = share[0] * a[2] + share[1] * b[2] + share[2] * c[2];
-                let away = (at - height).abs();
-                if away <= reach && found.is_none_or(|f| away < (f - height).abs()) {
-                    found = Some(at);
-                }
+        for [a, b, c] in self.carrying() {
+            // Twice the triangle's area seen from above; below zero when
+            // it faces down.
+            let cross = |p: [f32; 3], q: [f32; 3], x: f32, y: f32| {
+                (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])
+            };
+            let area = cross(a, b, c[0], c[1]);
+            if area > -1e-4 {
+                continue;
+            }
+            let share = [
+                cross(b, c, right, forward) / area,
+                cross(c, a, right, forward) / area,
+                cross(a, b, right, forward) / area,
+            ];
+            if share.iter().any(|s| *s < 0.) {
+                continue;
+            }
+            let at = share[0] * a[2] + share[1] * b[2] + share[2] * c[2];
+            let away = (at - height).abs();
+            if away <= reach && found.is_none_or(|f| away < (f - height).abs()) {
+                found = Some(at);
             }
         }
         found
@@ -720,8 +758,12 @@ mod tests {
         assert_eq!(model.underside([2., 2.], 1., 3.), Some(0.));
         assert_eq!(model.underside([2., 2.], 9., 3.), None);
         assert_eq!(model.underside([8., 8.], 4., 3.), None);
+        // The tip between two places is the slanted edge at the nearer one.
+        assert_eq!(model.tip([2., 6.], 4.5, 1.), Some([8., 4.5]));
+        assert_eq!(model.tip([2., 6.], 20., 1.), None);
         model.parts[0].shown.push((Channel::Gear, 0.5..1.));
         assert_eq!(model.underside([2., 2.], 4., 3.), None);
+        assert_eq!(model.tip([2., 6.], 4.5, 1.), None);
     }
     #[test]
     fn a_pair_of_flames_moves_evenly_to_the_nozzles() {

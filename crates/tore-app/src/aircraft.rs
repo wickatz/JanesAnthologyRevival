@@ -517,6 +517,21 @@ impl Airframe {
             })
         })
     }
+    /// The detailed model's right wingtip near `height`, over `half_length` feet
+    /// fore and aft of `forward`: how far out it is and the middle of its
+    /// height, feet.
+    pub fn detailed_tip(&self, forward: f64, height: f64, half_length: f64) -> Option<[f64; 2]> {
+        let model = self.detailed.as_ref()?;
+        // An underside's key ends in 0.
+        let key = [0., forward, height, half_length.max(0.01)].map(|v| (v * 100.).round() as i64);
+        self.mounts.detailed(key, || {
+            let scale = self.animation_scale();
+            let ends = [forward - half_length, forward + half_length].map(|f| f as f32 / scale);
+            model
+                .tip(ends, height as f32 / scale, DETAILED_REACH / scale)
+                .map(|p| p.map(|v| f64::from(v * scale)))
+        })
+    }
     /// The clean model's outermost edge inboard of a wingtip store at
     /// `right`, `up`, `forward` (feet), over `half_length` feet fore and aft
     /// of it: how far out it is and its lowest and highest point there, or
