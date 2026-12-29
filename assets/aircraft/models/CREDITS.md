@@ -40,13 +40,14 @@ shading, pilots and paint corrections added.
 | f35a, f35b, f35c | F-35B; the F-35C's larger wing shaped here | Petar Jedvaj, Detlef Faber, F-GTUX, Stuart Cassie, Gary Brown | GPL, version 3 text supplied |
 | sr71 | SR-71 | Emmanuel Baranger | GPL, version 2 text supplied |
 | f29, ast, f31, y141 | X-29, X-32 (after the game's own design), X-31 and Yak-141 | drawn here, no open model found | GPL-3.0 |
+| f47, xr10 | F-47 (shape after pictures its makers have shown, sizes and belly our own guess) and XR-10 Nightjar (our own invention) | drawn here | GPL-3.0 |
 | raf | "Dassault Rafale" body, fin, canopy and nozzles; wings, controls, wheels and paint made here | andertan, cut into parts by Benjamin Petit (github.com/benjaminpetit2006-glitch/atlas-avions) | CC BY 4.0 |
 | su25 | Su-25 | Petar Jedvaj, Stuart Cassie, Raptor, Gary Brown | GPL, version 3 |
 | su27, su35 | Su-27SK; canards and taller fins for the first Su-35 added here | yanes19 and the FGUK team (github.com/yanes19/SU-27SK) | GPL, version 2 text supplied |
 | v22 | V-22 | Emmanuel Baranger, Maik Justus, Detlef Faber, Oliver Thurau (github.com/SammySkycrafts/V22-Osprey) | GPL, version 2 text supplied |
 | stores | Weapons, tanks, pods, pylons and racks | This project, drawn with `tools/make_stores.py` | GPL-3.0 |
 
-The pilot in the A-4, A-7, AV-8B, F-4, F-14, F-15, F-16, F/A-18, F-22, F-104, Mi-24, V-22, Rafale, X-29, X-31, X-32, Yak-141, F-117, Su-25, Su-33 and the MiGs is from the A-10.
+The pilot in the A-4, A-7, AV-8B, F-4, F-14, F-15, F-16, F/A-18, F-22, F-104, Mi-24, V-22, Rafale, X-29, X-31, X-32, Yak-141, F-47, XR-10, F-117, Su-25, Su-33 and the MiGs is from the A-10.
 Apart from the F-16, none of the FlightGear aircraft under version 2 states "or any
 later version" that we found: check that before distributing them with this GPL-3.0 program.
 
