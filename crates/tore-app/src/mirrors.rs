@@ -294,7 +294,7 @@ mod tests {
                 assert_eq!(seeds(*id), first, "{id:?}");
             }
         };
-        family(&[A4E, F4B, F4J, F4E, F4G]);
+        family(&[A4E, F4B, F4J, F4E, F4G, Sr71]);
         family(&[Su27, Av8, F15]);
         family(&[Mig29, Su25, Mig23, Mi24, Su33]);
         family(&[F104, A10]);
@@ -305,7 +305,7 @@ mod tests {
         // flat mirror fill.
         for id in [
             F16C, F22, F22n, Faxx, X31, Mig17, Mig21, C130, Ac130, E3, Il76, E2, V22, Ah64, Ch47,
-            B747, A310, F117, B2, X32,
+            B747, A310, F117, B2, X32, F35a, F35b, F35c,
         ] {
             assert!(seeds(id).is_none(), "{id:?}");
         }

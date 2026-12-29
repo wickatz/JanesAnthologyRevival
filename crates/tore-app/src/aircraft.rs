@@ -77,6 +77,12 @@ impl Airframe {
         // below.
         let mut kind = AircraftType::load(data, id)?;
         let profile = &kind.profile;
+        // A variant without a shape of its own moves as its donor does.
+        let drawn = if tore_formats::aircraft::variants::of(id).is_some() {
+            id.source()
+        } else {
+            id
+        };
         let shape = Shape::parse(get(&profile.shape)?)?;
         let streamer = tore_formats::shape::StreamerDef::parse(get(&profile.shape)?)?;
         if id == tore_formats::aircraft::AircraftId::F18
@@ -194,7 +200,7 @@ impl Airframe {
             crate::rafale_animation::validate(&poses)?;
         } else {
             let (new_rig, mut pose) =
-                crate::additional_animation::Rig::load(id, get(&profile.shape)?)?;
+                crate::additional_animation::Rig::load(drawn, get(&profile.shape)?)?;
             if id == tore_formats::aircraft::AircraftId::F14 {
                 let (_, donor) = crate::additional_animation::Rig::load(
                     tore_formats::aircraft::AircraftId::F22n,
@@ -249,10 +255,26 @@ impl Airframe {
         }
         let damage_art = crate::damage_art::DamageArt::load(id, data, &mut atlas, &poses)?;
         // Variants without a model of their own share the F-22A's.
-        let mut detailed = crate::detailed_model::Model::load(id.stem(), &palette)?;
+        let mut detailed = crate::detailed_model::Model::load(id.model_stem(), &palette)?;
+        let own_model = detailed.is_some();
+        if detailed.is_none() && id.model_stem() != id.stem() {
+            detailed = crate::detailed_model::Model::load(id.stem(), &palette)?;
+        }
         if detailed.is_none() && id.source() == tore_formats::aircraft::AircraftId::F22n {
             let f22 = tore_formats::aircraft::AircraftId::F22.stem();
             detailed = crate::detailed_model::Model::load(f22, &palette)?;
+        }
+        // Flames and contrails go to the nozzles of a variant's own model.
+        let nozzle = tore_formats::aircraft::variants::nozzle(id).filter(|_| own_model);
+        if let Some(([out, forward, up], model)) =
+            nozzle.zip(detailed.as_mut().and_then(Arc::get_mut))
+        {
+            let scale = rig.as_ref().map_or(1. / 3., |r| r.scale());
+            let flames = poses[0]
+                .faces
+                .iter()
+                .filter(|f| rig.as_ref().is_some_and(|r| r.flame(f.address)));
+            model.aim_flame(flames, [out, forward, up].map(|v| v / scale));
         }
         if let Some(model) = &detailed {
             println!(
@@ -267,6 +289,13 @@ impl Airframe {
             rig.as_ref(),
             profile.fields["engines"].number()? as usize,
         );
+        if let Some([out, forward, up]) = nozzle.map(|n| n.map(f64::from)) {
+            let count = kind.contrail_offsets.len();
+            for (offset, side) in kind.contrail_offsets.iter_mut().zip([-1., 1.]) {
+                let side = if count == 1 { 0. } else { side };
+                *offset = [out * side, up, forward - 2.];
+            }
+        }
         Ok(Self {
             kind: Arc::new(kind),
             engine_material,

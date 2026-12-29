@@ -741,6 +741,9 @@ pub(super) mod tests {
             AircraftId::X32 => (
                 14_750, 7_600, 23_000, 32_000, 36_850, 40, 30, 25, 120., 1_160.,
             ),
+            AircraftId::F35b => (
+                32_300, 13_500, 28_000, 43_000, 60_000, 40, 30, 25, 190., 1_180.,
+            ),
             _ => unreachable!("vectoring jets only"),
         };
         for (key, value) in [
@@ -963,6 +966,7 @@ pub(super) mod tests {
             AircraftId::Yak141,
             AircraftId::SeaHarrier,
             AircraftId::X32,
+            AircraftId::F35b,
         ] {
             let [pitch, roll, yaw] = hover_rates(id, StabilityLevel::Damper);
             assert!((40. ..=55.).contains(&roll), "{id:?} roll {roll}");
@@ -1151,6 +1155,7 @@ pub(super) mod tests {
             AircraftId::Yak141,
             AircraftId::SeaHarrier,
             AircraftId::X32,
+            AircraftId::F35b,
         ] {
             let pair = |f: &dyn Fn(bool) -> f64| (f(false), f(true));
             let (jet, oracle) = pair(&|o| stall_speed(id, o));
@@ -1219,6 +1224,7 @@ pub(super) mod tests {
             AircraftId::Yak141,
             AircraftId::SeaHarrier,
             AircraftId::X32,
+            AircraftId::F35b,
         ] {
             let jet = dive(id, false);
             // Before slice P4 the AV-8 settled near -116 ft/s with its nose
@@ -1241,6 +1247,7 @@ pub(super) mod tests {
             AircraftId::Yak141,
             AircraftId::SeaHarrier,
             AircraftId::X32,
+            AircraftId::F35b,
         ] {
             for throttle in [1., 0.] {
                 let mut s = level(id, 10_000., 350. * KT, false);
@@ -1278,6 +1285,7 @@ pub(super) mod tests {
             AircraftId::Yak141,
             AircraftId::SeaHarrier,
             AircraftId::X32,
+            AircraftId::F35b,
         ] {
             let mut s = level(id, 10_000., 400. * KT, false);
             let mut peak: f64 = 0.;
@@ -1385,6 +1393,7 @@ pub(super) mod tests {
             AircraftId::Yak141,
             AircraftId::SeaHarrier,
             AircraftId::X32,
+            AircraftId::F35b,
         ] {
             let mut s = hover(id, 100.);
             let hold = s.throttle;
@@ -1609,6 +1618,7 @@ pub(super) mod tests {
             AircraftId::Yak141,
             AircraftId::SeaHarrier,
             AircraftId::X32,
+            AircraftId::F35b,
         ] {
             let mut s = hover(id, 800.);
             let input = |tick: usize| PilotInput {

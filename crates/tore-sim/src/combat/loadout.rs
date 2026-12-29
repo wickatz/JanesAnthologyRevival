@@ -572,7 +572,8 @@ impl Loadout {
             .find(|pod| pod.station == slot)
             .map(|pod| &pod.store)
     }
-    pub fn select(&mut self, slot: usize, w: Weapon) -> Result<()> {
+    pub fn select(&mut self, slot: usize, mut w: Weapon) -> Result<()> {
+        live::fit_shape(self.aircraft, &mut w);
         let capacity = self.capacity(slot, &w);
         if capacity <= 0 || capacity >= 32767 {
             return Err(super::invalid(

@@ -28,7 +28,7 @@ pub mod sort;
 /// and A310 have none (docs/formats/aircraft-variety.md); they stay linked,
 /// and their players see no link cues on displays they do not have.
 pub fn has_radar(id: AircraftId) -> bool {
-    id.source().radar().is_some()
+    id.radar().is_some()
 }
 
 #[cfg(test)]
@@ -38,7 +38,12 @@ mod tests {
     #[test]
     fn every_selectable_aircraft_has_an_entry() {
         for id in AircraftId::SELECTABLE {
-            // The function is total; the entry of a variant is its source's.
+            // The function is total; the entry of a variant is its source's,
+            // but the SR-71 carries no radar.
+            if id == AircraftId::Sr71 {
+                assert!(!has_radar(id));
+                continue;
+            }
             assert_eq!(has_radar(id), has_radar(id.source()), "{id:?}");
         }
     }

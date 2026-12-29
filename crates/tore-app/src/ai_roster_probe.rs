@@ -23,11 +23,12 @@ pub fn roster_probe(
         launch::{self, WingId, WingSelection, resolve_wings},
         weapon_service::Rounds,
     };
-    for id in AircraftId::ALL {
-        let aircraft = Aircraft::parse(
+    for id in AircraftId::ALL.into_iter().chain(AircraftId::VARIANTS) {
+        let aircraft = Aircraft::parse_as(
             resources
                 .get(id.pt())
                 .ok_or_else(|| format!("missing {}", id.pt()))?,
+            id,
         )?;
         let config = live::Configuration::from_source(&aircraft, |name| {
             resources

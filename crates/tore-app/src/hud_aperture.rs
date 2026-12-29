@@ -10,11 +10,11 @@ pub fn mask(source: &Sprite, id: AircraftId) -> Vec<u8> {
         return out;
     }
     // Shared artwork uses the same reviewed glass, never the donor's physics.
-    let id = match id.cockpit_stem() {
+    let id = match id.source().cockpit_stem() {
         "F4" => AircraftId::A4E,
         "AV8" => AircraftId::Su27,
         "SU33" => AircraftId::Mig29,
-        _ => id,
+        _ => id.source(),
     };
     let (expected, polygon): ((usize, usize), &[Point]) = match id {
         AircraftId::F18 => (
@@ -239,7 +239,11 @@ pub fn mask(source: &Sprite, id: AircraftId) -> Vec<u8> {
         | AircraftId::F4J
         | AircraftId::F4E
         | AircraftId::F4G
-        | AircraftId::F15 => unreachable!("resolved cockpit alias"),
+        | AircraftId::F15
+        | AircraftId::F35a
+        | AircraftId::F35b
+        | AircraftId::F35c
+        | AircraftId::Sr71 => unreachable!("resolved cockpit alias"),
     };
     if (source.width, source.height) != expected {
         return out;

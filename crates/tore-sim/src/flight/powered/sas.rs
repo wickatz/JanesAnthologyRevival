@@ -540,6 +540,7 @@ mod tests {
             AircraftId::Yak141,
             AircraftId::SeaHarrier,
             AircraftId::X32,
+            AircraftId::F35b,
         ]) {
             let mut stub = Stub::new(id, StabilityLevel::Damper);
             stub.run([0., 1., 0.], 0.6);
@@ -601,6 +602,7 @@ mod tests {
             AircraftId::Yak141,
             AircraftId::SeaHarrier,
             AircraftId::X32,
+            AircraftId::F35b,
         ] {
             for (axis, stick) in [(0, [0., 1., 0.]), (1, [1., 0., 0.]), (2, [0., 0., 1.])] {
                 let mut stub = Stub::new(id, StabilityLevel::Damper);

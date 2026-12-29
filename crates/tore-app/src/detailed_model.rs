@@ -214,6 +214,35 @@ impl Model {
         let left = face.iter().map(|p| p[0]).sum::<f32>() < 0.;
         [if left { -outward } else { outward }, forward, up]
     }
+    /// Move the imported `flames` to a nozzle this far outward, forward and up
+    /// (source units), for a model whose header does not say.
+    pub fn aim_flame<'a>(
+        &mut self,
+        flames: impl Iterator<Item = &'a tore_formats::shape::Face>,
+        nozzle: [f32; 3],
+    ) {
+        if self.flame != [0.; 3] {
+            return;
+        }
+        // One side's flame, or all of a single one: its middle and its root.
+        let (mut low, mut high) = ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]);
+        for p in flames.flat_map(|f| &f.positions) {
+            let p = [if nozzle[0] == 0. { p[0] } else { p[0].abs() }, p[1], p[2]];
+            for i in 0..3 {
+                low[i] = low[i].min(p[i]);
+                high[i] = high[i].max(p[i]);
+            }
+        }
+        if low[0] <= high[0] {
+            let middle = |i: usize| (low[i] + high[i]) / 2.;
+            let outward = if nozzle[0] == 0. {
+                0.
+            } else {
+                nozzle[0] - middle(0)
+            };
+            self.flame = [outward, nozzle[1] - high[1], nozzle[2] - middle(2)];
+        }
+    }
     /// The installed model for an aircraft, or `None` when no asset folder has
     /// one.
     pub fn load(stem: &str, palette: &[[u8; 3]; 256]) -> AppResult<Option<Arc<Self>>> {

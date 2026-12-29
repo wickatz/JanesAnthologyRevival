@@ -283,7 +283,7 @@ impl World {
         hash.update(self.terrain.layout.as_bytes());
         hash.update(&[0xff]);
         for aircraft in self.combat.dummy_types() {
-            hash.update(aircraft.profile.id.pt().as_bytes());
+            hash.update(aircraft.profile.id.selection_key().as_bytes());
             hash.update(&[0xfe]);
         }
         // The planes a fresh build has: a revival's new planes are left out

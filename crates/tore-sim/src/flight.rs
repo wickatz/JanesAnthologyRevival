@@ -656,7 +656,7 @@ impl State {
         use tore_formats::aircraft::AircraftId;
         matches!(self.model, crate::models::AircraftModel::F22(_))
             || matches!(&self.model, crate::models::AircraftModel::Variety(v)
-                if matches!(v.id, AircraftId::F117 | AircraftId::B2 | AircraftId::X32))
+                if matches!(v.id.source(), AircraftId::F117 | AircraftId::B2 | AircraftId::X32))
     }
     /// Hook capability includes explicitly authored concept equipment.
     pub fn hook_available(&self) -> bool {

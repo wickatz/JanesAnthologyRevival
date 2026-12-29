@@ -279,6 +279,11 @@ mod tests {
             (AircraftId::X29, Fighter),
             (AircraftId::SeaHarrier, Fighter),
             (AircraftId::X32, Fighter),
+            // Runtime variants are looked up by their donors' records here.
+            (AircraftId::F35a, Fighter),
+            (AircraftId::F35b, Fighter),
+            (AircraftId::F35c, Fighter),
+            (AircraftId::Sr71, Fighter),
         ];
         assert_eq!(expected.len(), AircraftId::SELECTABLE.len());
         for (id, class) in expected {

@@ -74,6 +74,7 @@ fn classes_follow_the_nacelles_and_the_nozzles() {
         AircraftId::Yak141,
         AircraftId::SeaHarrier,
         AircraftId::X32,
+        AircraftId::F35b,
     ] {
         assert_eq!(Class::of(&jet(id, 90.)), Class::Hover, "{id:?}");
         assert_eq!(Class::of(&jet(id, 60.)), Class::Hover, "{id:?}");
@@ -135,6 +136,7 @@ fn a_hovering_jet_has_half_the_speed_allowance_and_a_wingborne_one_none() {
         AircraftId::Yak141,
         AircraftId::SeaHarrier,
         AircraftId::X32,
+        AircraftId::F35b,
     ] {
         assert!(
             survived(&touch(jet(id, 90.), 5., 8., open_ground())),

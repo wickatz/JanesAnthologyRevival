@@ -568,7 +568,10 @@ pub fn launch_phrase(phrases: &Phrases, roll: u32, release: &Release, aircraft: 
 pub fn splash(phrases: &Phrases, aircraft: AircraftId) -> Phrase {
     let resource = aircraft.pt().trim_end_matches(".PT");
     let stem = format!("^AC{resource}");
-    Phrase::stem(phrases, "^SPLASH").raw(aircraft.label(), (stem.len() <= 8).then_some(&*stem))
+    // A runtime variant has no recording; its donor's would name another type.
+    let own = !AircraftId::VARIANTS.contains(&aircraft);
+    Phrase::stem(phrases, "^SPLASH")
+        .raw(aircraft.label(), (own && stem.len() <= 8).then_some(&*stem))
 }
 
 /// A kill of an aircraft always gets the generic set for the F-22 (the

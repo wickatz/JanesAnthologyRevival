@@ -25,7 +25,7 @@ use tore_sim::{
 const HEIGHT_FT: f64 = 4000.;
 
 /// The aircraft drawn, with a short file name each.
-const AIRCRAFT: [(AircraftId, &str); 28] = [
+const AIRCRAFT: [(AircraftId, &str); 32] = [
     (AircraftId::F18, "f18d"),
     (AircraftId::F16C, "f16c"),
     (AircraftId::F14, "f14"),
@@ -54,6 +54,10 @@ const AIRCRAFT: [(AircraftId, &str); 28] = [
     (AircraftId::X29, "x29"),
     (AircraftId::SeaHarrier, "seahar"),
     (AircraftId::X32, "x32"),
+    (AircraftId::F35a, "f35a"),
+    (AircraftId::F35b, "f35b"),
+    (AircraftId::F35c, "f35c"),
+    (AircraftId::Sr71, "sr71"),
 ];
 
 /// Camera eye and look point, feet right, up and forward of the aircraft,
@@ -145,7 +149,8 @@ pub fn run() -> AppResult<()> {
                 );
             }
         }
-        let profile = Aircraft::parse(resources.get(id.pt()).ok_or("missing aircraft record")?)?;
+        let profile =
+            Aircraft::parse_as(resources.get(id.pt()).ok_or("missing aircraft record")?, id)?;
         let mut loadout = tore_sim::combat::loadout::Loadout::new(&profile, |name| {
             resources
                 .get(name)

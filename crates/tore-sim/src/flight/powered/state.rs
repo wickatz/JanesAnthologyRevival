@@ -527,6 +527,7 @@ pub(crate) mod tests {
             AircraftId::Yak141,
             AircraftId::SeaHarrier,
             AircraftId::X32,
+            AircraftId::F35b,
         ] {
             let mut jet = hybrid(id);
             // J3: Shift+X for the vertical takeoff, Z three times at 500 ft

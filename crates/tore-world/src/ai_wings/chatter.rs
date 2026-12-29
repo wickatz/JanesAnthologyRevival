@@ -286,8 +286,8 @@ impl Watch {
             .get("flags")
             .and_then(|t| t.number().ok())
             .unwrap_or(0);
-        self.names.insert(id.pt(), aircraft.name.clone());
-        self.seats.insert(id.pt(), flags & 0x10 != 0);
+        self.names.insert(id.selection_key(), aircraft.name.clone());
+        self.seats.insert(id.selection_key(), flags & 0x10 != 0);
     }
 }
 
@@ -427,7 +427,8 @@ impl AiWings {
             if self.watch.alive.insert(slot.id, alive) == Some(true) && !alive {
                 events.push(Chatter::Death {
                     speaker: slot.id,
-                    ejection_seat: self.watch.seats.get(slot.aircraft.pt()).copied() != Some(false),
+                    ejection_seat: self.watch.seats.get(slot.aircraft.selection_key()).copied()
+                        != Some(false),
                 });
             }
             if !alive || actor.is_dummy() {
@@ -570,7 +571,7 @@ impl AiWings {
                     plane: listener.slot.id,
                     named: aircraft
                         .filter(|_| distance <= IDENTIFY_FT)
-                        .and_then(|id| self.watch.names.get(id.pt()).cloned()),
+                        .and_then(|id| self.watch.names.get(id.selection_key()).cloned()),
                     hour: crate::comms::clock_hour(bearing),
                     elevation: if delta[1] >= HIGH_LOW_FT {
                         Elevation::High

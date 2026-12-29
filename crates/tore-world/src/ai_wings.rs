@@ -1175,8 +1175,7 @@ impl AiWings {
             let bytes = resources
                 .get(id.pt())
                 .ok_or_else(|| format!("aircraft cache missing {}", id.pt()))?;
-            let mut aircraft = Aircraft::parse(bytes)?;
-            aircraft.id = id;
+            let aircraft = Aircraft::parse_as(bytes, id)?;
             let found = sensors::SensorProfiles::from_source(&aircraft, |name| {
                 resources
                     .get(name)
@@ -1186,11 +1185,13 @@ impl AiWings {
             Ok((aircraft, Some(found)))
         })?;
         for actor in bridge.mission.actors_mut() {
-            let pt = actor.identity().aircraft.pt();
-            let aircraft = Aircraft::parse(
+            let id = actor.identity().aircraft;
+            let pt = id.pt();
+            let aircraft = Aircraft::parse_as(
                 resources
                     .get(pt)
                     .ok_or_else(|| format!("aircraft cache missing {pt}"))?,
+                id,
             )?;
             let loaded = loadouts.get(&actor.id());
             let config = match loaded {
@@ -5542,6 +5543,7 @@ mod tests {
             AircraftId::Yak141,
             AircraftId::SeaHarrier,
             AircraftId::X32,
+            AircraftId::F35b,
         ] {
             let profile = || crate::test_support::powered_profile(id);
             let (mut wings, mut targets) = led_wing_of(1, &[], 3_000., profile);

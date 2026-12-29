@@ -359,7 +359,7 @@ impl PoweredLift {
     pub fn for_aircraft(a: &Aircraft, c: &Configuration) -> Option<Self> {
         use AircraftId::*;
         let kind = match a.id {
-            Av8 | Yak141 | SeaHarrier | X32 => LiftKind::VectorJet,
+            Av8 | Yak141 | SeaHarrier | X32 | F35b => LiftKind::VectorJet,
             V22 => LiftKind::Tiltrotor,
             Ah64 | Mi24 | Ch47 => LiftKind::Helicopter,
             _ => return None,
@@ -381,6 +381,7 @@ fn body(id: AircraftId) -> Option<BodyParameters> {
         Av8 => [4.5, 8.5, 9.5],
         SeaHarrier => [4.3, 8.3, 9.2],
         X32 => [4.7, 10., 11.],
+        F35b => [5., 10.5, 11.5],
         Yak141 => [4.5, 11., 12.],
         V22 => [9., 10., 12.5],
         Ah64 => [3.2, 8.5, 8.3],
@@ -677,6 +678,22 @@ fn jet(a: &Aircraft) -> Option<JetParameters> {
         // spare. The shape's wheels stand close together; the track is
         // widened so that it does not tip on landing.
         X32 => (1., None, 32.7, 10., 5.),
+        // Published: 40,500 lbf in the hover, span 35 ft. Fit: the lift fan
+        // stands as a lift engine that adds what the turned dry thrust lacks.
+        F35b => (
+            0.92,
+            Some(LiftEngines {
+                thrust_lbf: 14_740.,
+                spool_seconds: 2.,
+                start_nozzle_degrees: 30.,
+                stop_nozzle_degrees: 20.,
+                stop_speed_kt: 200.,
+                fuel_lbs_per_second: lift_fuel(14_740.),
+            }),
+            35.,
+            10.,
+            7.,
+        ),
         Yak141 => (
             0.92,
             Some(LiftEngines {
@@ -773,7 +790,7 @@ fn targets(id: AircraftId) -> Option<HandlingTargets> {
     use AircraftId::*;
     let hover_rates_degrees_per_second = match id {
         // PT `puffRot` maxima.
-        Av8 | Yak141 | SeaHarrier | X32 => [50., 20., 20.],
+        Av8 | Yak141 | SeaHarrier | X32 | F35b => [50., 20., 20.],
         V22 => [45., 30., 30.],
         // PT roll and yaw, pitch Fit.
         Ah64 => [90., 45., 90.],

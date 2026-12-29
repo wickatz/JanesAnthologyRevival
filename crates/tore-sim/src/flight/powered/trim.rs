@@ -561,7 +561,7 @@ mod tests {
         s
     }
 
-    const FINISHED: [AircraftId; 8] = [
+    const FINISHED: [AircraftId; 9] = [
         AircraftId::Ah64,
         AircraftId::Mi24,
         AircraftId::Ch47,
@@ -570,6 +570,7 @@ mod tests {
         AircraftId::Yak141,
         AircraftId::SeaHarrier,
         AircraftId::X32,
+        AircraftId::F35b,
     ];
 
     /// The speed rule of the fixed-wing variety aircraft at `altitude`.

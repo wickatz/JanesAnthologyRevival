@@ -164,6 +164,7 @@ fn the_jets_and_aeroplanes_keep_the_records_flow() {
         AircraftId::Yak141,
         AircraftId::SeaHarrier,
         AircraftId::X32,
+        AircraftId::F35b,
     ] {
         let s = hover(id, 1_000.);
         assert!(s.rotor_fuel().is_none());

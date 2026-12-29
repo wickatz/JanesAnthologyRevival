@@ -23,7 +23,7 @@ const HOVERING: [AircraftId; 4] = [
     AircraftId::V22,
 ];
 /// Every powered-lift aircraft.
-const POWERED: [AircraftId; 8] = [
+const POWERED: [AircraftId; 9] = [
     AircraftId::Ah64,
     AircraftId::Mi24,
     AircraftId::Ch47,
@@ -32,6 +32,7 @@ const POWERED: [AircraftId; 8] = [
     AircraftId::Yak141,
     AircraftId::SeaHarrier,
     AircraftId::X32,
+    AircraftId::F35b,
 ];
 
 pub(crate) fn aircraft(id: AircraftId) -> Aircraft {
@@ -325,6 +326,7 @@ fn a2_hover_hold_refusals_say_why() {
         AircraftId::Yak141,
         AircraftId::SeaHarrier,
         AircraftId::X32,
+        AircraftId::F35b,
     ] {
         let mut s = flight(id, 500., 0., StabilityLevel::Damper, false);
         assert!(s.trim_hover(), "{id:?}");
@@ -694,6 +696,7 @@ fn the_jets_need_flying_speed_for_the_a_modes() {
         AircraftId::Yak141,
         AircraftId::SeaHarrier,
         AircraftId::X32,
+        AircraftId::F35b,
     ] {
         let mut hovering = flight(id, 3_000., 0., StabilityLevel::Damper, false);
         assert!(hovering.trim_hover());

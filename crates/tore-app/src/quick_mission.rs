@@ -3350,6 +3350,7 @@ mod tests {
             AircraftId::Yak141,
             AircraftId::SeaHarrier,
             AircraftId::X32,
+            AircraftId::F35b,
             AircraftId::Mig29,
         ] {
             assert!(q.ai_choice(id).is_some(), "{id:?}");
@@ -3393,6 +3394,7 @@ mod tests {
             AircraftId::Yak141,
             AircraftId::SeaHarrier,
             AircraftId::X32,
+            AircraftId::F35b,
         ] {
             q.apply(33, 0);
             q.apply(6, 0);

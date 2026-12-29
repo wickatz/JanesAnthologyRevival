@@ -1030,7 +1030,17 @@ pub fn station_move(id: AircraftId, hardpoint: usize) -> Option<StationMove> {
 /// ceiling, the 500 lb ones ahead of the 2,000 lb ones. The X-32's bay is too
 /// small for its four rows, so each shows one store.
 fn bay_place(id: AircraftId, hardpoint: usize) -> Option<(Vector, Location)> {
-    use Location::{Cluster, Single};
+    use Location::{Cluster, Magazine, Single};
+    use tore_formats::aircraft::variants::{F35_BOMBS, F35_MISSILES};
+    // Two bays, each with a bomb outboard and a missile inboard; the mirrored
+    // side is the other bay.
+    if matches!(id, AircraftId::F35a | AircraftId::F35b | AircraftId::F35c) {
+        return Some(match hardpoint {
+            F35_BOMBS => ([3.55, -0.25, -0.6], Magazine),
+            F35_MISSILES => ([1.9, 0.3, -0.6], Magazine),
+            _ => return None,
+        });
+    }
     Some(match (id, hardpoint) {
         (AircraftId::F117, 4) => ([-1.35, 0.05, 1.25], Single),
         (AircraftId::F117, 5) => ([1.35, 0.05, 1.25], Single),
@@ -1142,7 +1152,7 @@ pub fn placed_on(
             mount,
             Rack {
                 location: location.byte(),
-                paired: false,
+                paired: location == Location::Magazine && h.flags & PAIRED_FLAG != 0,
                 ..Rack::from_source(h)
             },
         );

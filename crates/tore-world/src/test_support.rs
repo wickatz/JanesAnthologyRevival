@@ -441,6 +441,7 @@ pub fn powered_profile(id: AircraftId) -> Aircraft {
         AircraftId::Yak141 => (25_685, 9_700, 19_840, 34_170, 42_990, 110., 1_140.),
         AircraftId::SeaHarrier => (13_000, 5_060, 21_500, 0, 26_200, 170., 1_080.),
         AircraftId::X32 => (14_750, 7_600, 23_000, 32_000, 36_850, 120., 1_160.),
+        AircraftId::F35b => (32_300, 13_500, 28_000, 43_000, 60_000, 190., 1_180.),
         _ => panic!("not a powered-lift aircraft"),
     };
     for (key, value) in [
@@ -455,7 +456,11 @@ pub fn powered_profile(id: AircraftId) -> Aircraft {
     }
     if matches!(
         id,
-        AircraftId::Av8 | AircraftId::Yak141 | AircraftId::SeaHarrier | AircraftId::X32
+        AircraftId::Av8
+            | AircraftId::Yak141
+            | AircraftId::SeaHarrier
+            | AircraftId::X32
+            | AircraftId::F35b
     ) {
         for (key, value) in [
             ("loadedElevator", 43),

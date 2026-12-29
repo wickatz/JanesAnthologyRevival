@@ -479,6 +479,7 @@ impl LoadoutSpec {
                     .ok_or_else(|| format!("missing loadout resource {}", load.weapon))?;
                 let mut weapon = Weapon::parse(&load.weapon, bytes)?;
                 tore_sim::combat::gunship::apply_tore_record(&mut weapon);
+                tore_sim::combat::live::fit_shape(base.aircraft, &mut weapon);
                 if let Some(label) = label {
                     label(&mut weapon);
                 }

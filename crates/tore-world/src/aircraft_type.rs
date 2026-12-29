@@ -53,13 +53,12 @@ impl AircraftType {
                 .get(name)
                 .ok_or_else(|| format!("aircraft cache missing {name}; re-import media"))
         };
-        let mut profile = Aircraft::parse(get(id.pt())?)?;
-        if profile.id != id.source() || profile.shape != format!("{}.SH", id.stem()) {
+        let profile = Aircraft::parse_as(get(id.pt())?, id)?;
+        if profile.shape != format!("{}.SH", id.stem()) {
             return Err(
                 "aircraft identity/shape does not match the selected retail profile".into(),
             );
         }
-        profile.id = id;
         let sensors = SensorProfiles::from_source(&profile, |name| {
             get(name).cloned().map_err(std::io::Error::other)
         })?;

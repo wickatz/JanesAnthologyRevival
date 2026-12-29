@@ -90,6 +90,10 @@ crate::checkpoint_enum!(tore_formats::aircraft::AircraftId {
     X29 = 40,
     SeaHarrier = 41,
     X32 = 42,
+    F35a = 43,
+    F35b = 44,
+    F35c = 45,
+    Sr71 = 46,
 });
 
 crate::checkpoint_tuple!(Side(side));

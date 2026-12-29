@@ -20,12 +20,18 @@ const ROTORS: [AircraftId; 4] = [
     AircraftId::V22,
 ];
 /// The jets too heavy to hover on full fuel.
-const HEAVY: [AircraftId; 3] = [AircraftId::Yak141, AircraftId::SeaHarrier, AircraftId::X32];
-const JETS: [AircraftId; 4] = [
+const HEAVY: [AircraftId; 4] = [
+    AircraftId::Yak141,
+    AircraftId::SeaHarrier,
+    AircraftId::X32,
+    AircraftId::F35b,
+];
+const JETS: [AircraftId; 5] = [
     AircraftId::Av8,
     AircraftId::Yak141,
     AircraftId::SeaHarrier,
     AircraftId::X32,
+    AircraftId::F35b,
 ];
 
 /// A 3,000 ft strip at sea level, heading north; parking without anchors

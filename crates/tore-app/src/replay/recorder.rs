@@ -2253,7 +2253,7 @@ fn type_name(
     loaded: Option<&str>,
 ) -> String {
     use tore_formats::aircraft::AircraftId;
-    if matches!(id, AircraftId::F22n | AircraftId::Faxx) {
+    if matches!(id, AircraftId::F22n | AircraftId::Faxx) || AircraftId::VARIANTS.contains(&id) {
         return id.label().to_owned();
     }
     loaded

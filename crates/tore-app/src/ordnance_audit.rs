@@ -462,6 +462,32 @@ pub fn validate(data: &BTreeMap<String, Vec<u8>>) -> AppResult<()> {
             .ok_or_else(|| std::io::Error::other(format!("missing {name}")))
     })?;
     store_pairs::audit(&load, &concept, data)?;
+    for id in AircraftId::VARIANTS {
+        let aircraft = Aircraft::parse_as(&data[id.pt()], id)?;
+        let load = Loadout::new(&aircraft, |name| {
+            data.get(name)
+                .cloned()
+                .ok_or_else(|| std::io::Error::other(format!("missing {name}")))
+        })?;
+        load.validate()?;
+        for (hardpoint, slot) in aircraft
+            .hardpoints
+            .iter()
+            .zip(&load.configuration.hardpoint_slots)
+        {
+            let Some(store) = hardpoint.store.as_deref().filter(|n| n.ends_with(".JT")) else {
+                continue;
+            };
+            let slot = slot.ok_or_else(|| format!("{id:?} has no station for {store}"))?;
+            let station = &load.configuration.stations[slot];
+            if station.weapon.source != store || i32::from(load.quantities[slot]) != hardpoint.count
+            {
+                return Err(format!("{id:?} delivered load lacks {store}").into());
+            }
+        }
+        store_pairs::audit(&load, &aircraft, data)?;
+        println!("ordnance audit: {} runtime variant passed", id.label());
+    }
     Ok(())
 }
 

@@ -7,6 +7,8 @@ pub mod corrections;
 pub(crate) mod schema;
 #[path = "aircraft_stations.rs"]
 pub mod stations;
+#[path = "aircraft_variants.rs"]
+pub mod variants;
 #[derive(Clone, Debug)]
 pub struct Token {
     pub kind: String,
@@ -232,20 +234,34 @@ pub enum AircraftId {
     X29,
     SeaHarrier,
     X32,
+    F35a,
+    F35b,
+    F35c,
+    Sr71,
 }
 impl AircraftId {
     /// Retail donor for an opinionated runtime variant.
     pub fn source(self) -> Self {
-        if self == Self::Faxx { Self::F22n } else { self }
+        if self == Self::Faxx {
+            Self::F22n
+        } else {
+            variants::of(self).map_or(self, |v| v.donor)
+        }
     }
     pub fn selection_key(self) -> &'static str {
         if self == Self::Faxx {
             "faxx"
         } else {
-            self.pt()
+            variants::of(self).map_or(self.pt(), |v| v.key)
         }
     }
-    pub const SELECTABLE: [Self; 43] = [
+    /// The runtime variants built from a donor's record ([`variants`]).
+    pub const VARIANTS: [Self; 4] = [Self::F35a, Self::F35b, Self::F35c, Self::Sr71];
+    /// The detailed exterior's file name; [`Self::stem`]'s is the fallback.
+    pub fn model_stem(self) -> &'static str {
+        variants::of(self).map_or(self.stem(), |v| v.key)
+    }
+    pub const SELECTABLE: [Self; 47] = [
         Self::F18,
         Self::Rafale,
         Self::F14,
@@ -289,6 +305,10 @@ impl AircraftId {
         Self::X29,
         Self::SeaHarrier,
         Self::X32,
+        Self::F35a,
+        Self::F35b,
+        Self::F35c,
+        Self::Sr71,
     ];
     /// Whether the AI can fly this aircraft in a mission (`opinionated`, agent
     /// decision 2026-10-08, revised 2026-10-12). Every selectable aircraft is
@@ -315,6 +335,7 @@ impl AircraftId {
                 | Self::Ch47
                 | Self::SeaHarrier
                 | Self::X32
+                | Self::F35b
         )
     }
     /// The aircraft is a helicopter (the AH-64, Mi-24 or CH-47), as the
@@ -413,13 +434,17 @@ impl AircraftId {
             "x29" | "f29.pt" => Ok(Self::X29),
             "seahar" | "seahar.pt" => Ok(Self::SeaHarrier),
             "x32" | "astovl.pt" => Ok(Self::X32),
+            "f35a" | "f-35a" => Ok(Self::F35a),
+            "f35b" | "f-35b" => Ok(Self::F35b),
+            "f35c" | "f-35c" => Ok(Self::F35c),
+            "sr71" | "sr-71" => Ok(Self::Sr71),
             _ => Err(invalid(
-                "supported aircraft: f18, rafale, f14, a4e, x31, mig29, su27, mig21, su25, mig23, su35, f22, f22n, faxx, c130, ac130, e3, il76, e2, av8, yak141, v22, ah64, mi24, ch47, mig17, f4b, f4j, f4e, f4g, a7, f15, f16c, f104, a10, b747, a310, su33, f117, b2, x29, seahar, x32",
+                "supported aircraft: f18, rafale, f14, a4e, x31, mig29, su27, mig21, su25, mig23, su35, f22, f22n, faxx, c130, ac130, e3, il76, e2, av8, yak141, v22, ah64, mi24, ch47, mig17, f4b, f4j, f4e, f4g, a7, f15, f16c, f104, a10, b747, a310, su33, f117, b2, x29, seahar, x32, f35a, f35b, f35c, sr71",
             )),
         }
     }
     pub fn pt(self) -> &'static str {
-        match self {
+        match self.source() {
             Self::F18 => "F18.PT",
             Self::Rafale => "RAFALE.PT",
             Self::F14 => "F14.PT",
@@ -462,10 +487,13 @@ impl AircraftId {
             Self::X29 => "F29.PT",
             Self::SeaHarrier => "SEAHAR.PT",
             Self::X32 => "ASTOVL.PT",
+            Self::F35a | Self::F35b | Self::F35c | Self::Sr71 => {
+                unreachable!("source resolves the donor")
+            }
         }
     }
     pub fn hud(self) -> &'static str {
-        match self {
+        match self.source() {
             Self::F18 => "F18.HUD",
             Self::Rafale => "RAFALE.HUD",
             Self::F14 => "F14.HUD",
@@ -508,10 +536,13 @@ impl AircraftId {
             Self::X29 => "F29.HUD",
             Self::SeaHarrier => "SEAHAR_C.HUD",
             Self::X32 => "ASTOVL.HUD",
+            Self::F35a | Self::F35b | Self::F35c | Self::Sr71 => {
+                unreachable!("source resolves the donor")
+            }
         }
     }
     pub fn stem(self) -> &'static str {
-        match self {
+        match self.source() {
             Self::F18 => "F18",
             Self::Rafale => "RAF",
             Self::F14 => "F14",
@@ -554,10 +585,13 @@ impl AircraftId {
             Self::X29 => "F29",
             Self::SeaHarrier => "SEAH",
             Self::X32 => "AST",
+            Self::F35a | Self::F35b | Self::F35c | Self::Sr71 => {
+                unreachable!("source resolves the donor")
+            }
         }
     }
     pub fn cockpit_stem(self) -> &'static str {
-        match self {
+        match self.source() {
             Self::A4E => "F4",
             Self::Mig29 => "SU33",
             Self::Su27 => "AV8",
@@ -605,7 +639,7 @@ impl AircraftId {
         format!("~{}_P.PIC", self.cockpit_stem())
     }
     pub fn cockpit(self) -> &'static str {
-        match self {
+        match self.source() {
             Self::F18 => "~F18H.PIC",
             Self::Rafale => "~RAFH.PIC",
             Self::F14 => "~F14H.PIC",
@@ -647,6 +681,9 @@ impl AircraftId {
             Self::X29 => "~F29H.PIC",
             Self::SeaHarrier => "~SEAH.PIC",
             Self::X32 => "~ASTH.PIC",
+            Self::F35a | Self::F35b | Self::F35c | Self::Sr71 => {
+                unreachable!("source resolves the donor")
+            }
         }
     }
     /// Compact identity for lobby columns and server seat logs.
@@ -709,10 +746,16 @@ impl AircraftId {
             Self::X29 => "X-29 FSW",
             Self::SeaHarrier => "Sea Harrier FRS.2",
             Self::X32 => "X-32 ASTOVL",
+            Self::F35a | Self::F35b | Self::F35c | Self::Sr71 => {
+                variants::of(self).expect("a runtime variant").names.1
+            }
         }
     }
     /// Exact reviewed short/long retail names, absent for the original loose fixtures.
     pub fn reviewed_names(self) -> Option<(&'static str, &'static str)> {
+        if let Some(variant) = variants::of(self) {
+            return Some(variant.names);
+        }
         match self.source() {
             Self::F14 => Some(("F-14", "F- 14D Tomcat")),
             Self::A4E => Some(("A-4E", "A- 4E Skyhawk")),
@@ -804,6 +847,8 @@ impl AircraftId {
             Self::X29 => Some("F18R.SEE"),
             Self::SeaHarrier => Some("SEAHARR.SEE"),
             Self::X32 => Some("F18R.SEE"),
+            Self::F35a | Self::F35b | Self::F35c => Some("F22R.SEE"),
+            Self::Sr71 => None,
         }
     }
     /// Primary installed gun. Multi-gun identities expose every type in `guns`.
@@ -872,6 +917,8 @@ impl AircraftId {
             Self::X29 => &["M61.JT"],
             Self::SeaHarrier => &["ADEN.JT"],
             Self::X32 => &["GAU13.JT"],
+            Self::F35a => &["GAU12.JT"],
+            Self::F35b | Self::F35c | Self::Sr71 => &[],
         }
     }
     /// Reviewed optional left, centre and right cockpit overlays.
@@ -922,6 +969,16 @@ pub struct Aircraft {
     pub sounds: BTreeMap<String, String>,
 }
 impl Aircraft {
+    /// The aircraft `id` from its own record, or a runtime variant from its
+    /// donor's ([`variants`]).
+    pub fn parse_as(data: &[u8], id: AircraftId) -> Result<Self> {
+        let mut a = Self::parse(data)?;
+        if a.id != id.source() {
+            return Err(invalid("aircraft record belongs to another identity"));
+        }
+        a.id = id;
+        variants::apply(a)
+    }
     pub fn parse(data: &[u8]) -> Result<Self> {
         let b = Brf::parse(data)?;
         let root = b.block("")?;
@@ -1528,7 +1585,7 @@ mod tests {
             .collect();
         assert_eq!(
             hovering,
-            [Av8, Yak141, V22, Ah64, Mi24, Ch47, SeaHarrier, X32]
+            [Av8, Yak141, V22, Ah64, Mi24, Ch47, SeaHarrier, X32, F35b]
         );
     }
     #[test]

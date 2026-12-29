@@ -625,6 +625,14 @@ pub struct Configuration {
     /// Laser designator pods loaded on weapon stations (decision 7).
     pub designator_pods: Vec<super::sight::DesignatorPod>,
 }
+/// Draw `weapon` with the shape that fits `aircraft`
+/// ([`tore_formats::aircraft::variants::store_shape`]).
+pub fn fit_shape(aircraft: AircraftId, weapon: &mut Weapon) {
+    if let Some(shape) = tore_formats::aircraft::variants::store_shape(aircraft, &weapon.source) {
+        weapon.shape = Some(shape.into());
+    }
+}
+
 impl Configuration {
     /// The gun pod on weapon station `station`, when that station's weapon
     /// is the pod: a row that can take a pod keeps its (empty) entry while it
@@ -873,6 +881,7 @@ impl Configuration {
             };
             let mut weapon = Weapon::parse(name, &read(name)?)?;
             super::gunship::apply_tore_record(&mut weapon);
+            fit_shape(a.id, &mut weapon);
             if tore_formats::aircraft::stations::is_gun_pod_record(name) {
                 let equipment = tore_formats::aircraft::Equipment::parse(name, &read(name)?)?;
                 gun_pods.push(GunPod::of(
@@ -935,6 +944,10 @@ impl Configuration {
                 AircraftId::X32 => {
                     ["AGM65G.JT", "AIM120.JT", "AIM9X.JT", "GAU13.JT", "LAU10.JT"].contains(&name)
                 }
+                AircraftId::F35a | AircraftId::F35b | AircraftId::F35c => {
+                    ["AIM120.JT", "AIM9X.JT", "GAU12.JT", "GBU29.JT", "GBU30.JT"].contains(&name)
+                }
+                AircraftId::Sr71 => false,
             };
             if weapon.movement.acceleration > i32::MAX / 256
                 || weapon.movement.deceleration > i32::MAX / 256

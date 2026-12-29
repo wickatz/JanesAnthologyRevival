@@ -57,6 +57,10 @@ impl VarietyFlightModel {
             X29 => ("X-29", "F29.SH"),
             SeaHarrier => ("Sea Harrier", "SEAH.SH"),
             X32 => ("ASTOVL", "AST.SH"),
+            F35a => ("F-35A", "AST.SH"),
+            F35b => ("F-35B", "AST.SH"),
+            F35c => ("F-35C", "AST.SH"),
+            Sr71 => ("SR-71", "F4E.SH"),
             _ => return None,
         })
     }
@@ -73,6 +77,7 @@ impl VarietyFlightModel {
         let alignment_rate = match a.id {
             C130 | Ac130 | E3 | Il76 | E2 | B2 => 0.4,
             B747 | A310 => 0.3,
+            Sr71 => 0.5,
             _ => 0.7,
         };
         // Fitted contact plane from reviewed deployed original gear geometry.
@@ -105,7 +110,9 @@ impl VarietyFlightModel {
             B2 => 11.,
             X29 => 9.,
             SeaHarrier => 7.,
-            X32 => 13. / 3.,
+            X32 | F35a | F35b | F35c => 13. / 3.,
+            // The detailed model's wheels.
+            Sr71 => 10.,
             _ => unreachable!("registered variety identity"),
         };
         let tuning = Tuning {
@@ -119,7 +126,14 @@ impl VarietyFlightModel {
             sideslip_roll: 0.35,
             trim_degrees: 2.,
             pull_aoa_degrees_per_g: 1.25,
-            thrust_lapse_feet: 70000.,
+            // The J58's inlets make more of the thrust the faster it goes, so
+            // the SR-71 hardly loses any with height (fitted: it reaches its
+            // cruise inside a map).
+            thrust_lapse_feet: if a.id == Sr71 {
+                SR71_THRUST_LAPSE
+            } else {
+                70000.
+            },
             tire_scrub_rate: 8.,
             rolling_deceleration: 0.8,
             brake_deceleration: 18.,
@@ -140,6 +154,9 @@ impl VarietyFlightModel {
         if matches!(a.id, C130 | Ac130 | E3 | Il76 | E2 | B747 | A310 | B2) {
             configuration.aerodynamics.level_speed_fraction = HEAVY_LEVEL_SPEED_FRACTION;
         }
+        if a.id == Sr71 {
+            configuration.aerodynamics.level_speed_fraction = SR71_LEVEL_SPEED_FRACTION;
+        }
         configuration.hook_available = a.fields["flags"].number()? & 0x02 != 0;
         configuration.controls = Some(super::handling::Profile::from_aircraft(a)?);
         let lift = PoweredLift::for_aircraft(a, &configuration).map(Arc::new);
@@ -157,6 +174,10 @@ impl VarietyFlightModel {
 /// Share of the 1 G top speed where the variety transports and airliners
 /// top out in level flight at full power (fitted, 2026-10-08).
 pub const HEAVY_LEVEL_SPEED_FRACTION: f64 = 0.96;
+/// The SR-71 settles near Mach 3.2 under its limit of Mach 3.4 (fitted).
+pub const SR71_LEVEL_SPEED_FRACTION: f64 = 0.97;
+/// Feet for the SR-71's thrust to fall by a factor of e (fitted, agent choice).
+pub const SR71_THRUST_LAPSE: f64 = 1_000_000.;
 
 /// A fitted correction to a decoded speed envelope (docs/spec/variety-flight.md,
 /// "Top speeds"). Agent decisions, 2026-10-08, from published figures.
