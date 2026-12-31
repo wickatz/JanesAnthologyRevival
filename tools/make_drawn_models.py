@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the detailed X-29, X-31, X-32, Yak-141, F-47 and our own XR-10, for which no open model was found.
+"""Draw the detailed X-29, X-31, X-32, Yak-141, F-47, F/A-XX and our own XR-10, for which no open model was found.
 
 Lofted from published dimensions with the drawing tools of make_a7_model.py;
 only the pilot comes from the FlightGear A-10 (see flightgear_aircraft.py).
@@ -1049,6 +1049,15 @@ class F47:
     bay = (7.7, 12.1, 0.98)
     #: The exhausts: right of the middle, and up.
     jet = (1.15, 0.24)
+    #: The bay's ceiling, the main wheel doors' edges and their height.
+    roof, main_door, door_low = -0.22, (12.2, 13.6, 1.62, 1.02), -0.955
+    #: Rows of the right intake's box, and how deep its duct shows.
+    INLET = [(5.2, 0.98, 0.70, -0.94, -0.12, -0.52, 4), (6.0, 0.98, 0.71, -0.955, -0.06, -0.5, 5), (7.2, 0.95, 0.70, -0.94, -0.06, -0.5, 5)]
+    duct = 1.6
+    CANOPY = [
+        (1.45, 0.24, 0.36, 0.52, 0.47, 2), (1.85, 0.37, 0.45, 0.94, 0.56, 2), (2.35, 0.455, 0.52, 1.29, 0.64, 2),
+        (2.95, 0.49, 0.57, 1.52, 0.71, 2), (3.5, 0.485, 0.6, 1.55, 0.75, 2), (4.05, 0.46, 0.6, 1.47, 0.76, 2),
+    ]
 
     @staticmethod
     def wing(y):
@@ -1079,7 +1088,7 @@ class F47:
         loft("keel", part(self.KEEL, 5.9, first), count=64)
         loft("keel", part(self.KEEL, first, last), arc=(-gap, math.pi + gap), count=64)
         loft("keel", part(self.KEEL, last, 16.6), count=64)
-        z, roof, pale = self.belly + 0.01, -0.22, (0.66, 0.67, 0.67)
+        z, roof, pale = self.belly + 0.01, self.roof, (0.66, 0.67, 0.67)
         for name, quad in (
             ("roof", [(first, -wide, roof), (first, wide, roof), (last, wide, roof), (last, -wide, roof)]),
             ("fore", [(first, -wide, z), (first, wide, z), (first, wide, roof), (first, -wide, roof)]),
@@ -1095,10 +1104,7 @@ class F47:
             (3.98, 0, 0.46, 0.4, 1.47, 0.76, 2.2), (4.7, 0, 0.46, 0.4, 1.38, 0.74, 2.1), (6.0, 0, 0.42, 0.4, 1.20, 0.68, 2.0),
             (8.0, 0, 0.32, 0.4, 1.00, 0.60, 2.0), (10.5, 0, 0.22, 0.4, 0.84, 0.55, 2.0), (13.0, 0, 0.08, 0.3, 0.62, 0.45, 2.0),
         ])
-        cockpit([
-            (1.45, 0.24, 0.36, 0.52, 0.47, 2), (1.85, 0.37, 0.45, 0.94, 0.56, 2), (2.35, 0.455, 0.52, 1.29, 0.64, 2),
-            (2.95, 0.49, 0.57, 1.52, 0.71, 2), (3.5, 0.485, 0.6, 1.55, 0.75, 2), (4.05, 0.46, 0.6, 1.47, 0.76, 2),
-        ], 2.0, (3.40, 1.30))
+        cockpit(self.CANOPY, 2.0, (3.40, 1.30))
         kit.tube("probe", (0.05, 0, -0.04), (-0.62, 0, -0.04), 0.022, taper=0.4, color=(0.55, 0.57, 0.58))
         # The step between the intakes, under the nose.
         kit.plate("diverter", [(5.6, -0.3, -0.66), (5.6, 0.3, -0.66), (6.0, 0.3, -0.945), (6.0, -0.3, -0.945)], 0.03)
@@ -1124,10 +1130,8 @@ class F47:
                 kit.plate(f"beak-{label}{a}", [(16.7, y + a, 0.455), (16.7, y + b, 0.455), (tip(b), y + b, 0.40 if b == 0 else 0.45), (tip(a), y + a, 0.40 if a == 0 else 0.45)], 0.03, texture=None, color=(0.27, 0.27, 0.28))
             kit.plate(f"trough-{label}", [(16.6, y - 0.70, 0.09), (16.6, y + 0.70, 0.09), (17.62, y + 0.12, 0.045), (17.62, y - 0.12, 0.045)], 0.03, texture=None, color=(0.42, 0.28, 0.18))
             rake = lambda p: p + np.outer(np.clip((6.4 - p[:, 0]) / 1.2, 0, 1) * ((p[:, 2] + 0.2) * -0.95 + (np.abs(p[:, 1]) - 0.95) * 0.5), [1, 0, 0])
-            inlet = loft(f"side-{label}", [
-                (5.2, side * 0.98, 0.70, -0.94, -0.12, -0.52, 4), (6.0, side * 0.98, 0.71, -0.955, -0.06, -0.5, 5), (7.2, side * 0.95, 0.70, -0.94, -0.06, -0.5, 5),
-            ], bend=rake)
-            mouth(f"inlet-{label}", inlet, 1.6, (0.42, 0.44, 0.46), thick=0.03)
+            inlet = loft(f"side-{label}", [(x, side * across, *more) for x, across, *more in self.INLET], bend=rake)
+            mouth(f"inlet-{label}", inlet, self.duct, (0.42, 0.44, 0.46), thick=0.03)
             slab = lambda name, *a, **more: kit.slab(f"{name}-{label}", *a, side=side, **more)
             slab("wing", rows(1.5, 1.8, 2.9, 3.0), 0, 1, 0.42)
             slab("droop", rows(3.02, 4.5, 6.1), 0, 0.085, 0.46)
@@ -1135,7 +1139,7 @@ class F47:
             slab("elevon-in", rows(3.02, 3.8, 4.55), 0.846, 1, 0.46)
             slab("elevon-out", rows(4.58, 5.3, 6.1), 0.846, 1, 0.46)
             slab("wing", rows(6.12, 6.2, 6.45, 6.70), 0, 1, 0.44)
-            slab("canard", [(1.0, 4.15, 7.35, 0.02), (2.0, 5.30, 7.25, 0.04), (2.85, 6.28, 7.13, 0.06), (2.95, 6.60, 7.02, 0.06)], 0, 1, 0.42)
+            self.foreplane(slab)
             # Two leaves near the tip that open like a book: rudder and brake.
             for name, off in (("up", 1), ("low", -1)):
                 spot = lambda y, k: (lambda w: (w[1] + (w[2] - w[1]) * k, side * y, w[3] + off * (w[2] - w[1]) * (0.0235 - (k - 0.62) * 0.050)))(self.wing(y))
@@ -1145,8 +1149,12 @@ class F47:
             _, lead, _, h = self.wing(6.70)
             kit.lathe(f"light-{label}", (lead + 0.3, side * 6.70, h), (0, side, 0), [(-0.03, 0.045), (0.02, 0.04), (0.04, 0.01)], count=12, color=color)
             kit.plate(f"door-nose{side}", [(3.4, side * 0.34, -0.575), (4.75, side * 0.34, -0.64), (4.75, side * 0.01, -0.70), (3.4, side * 0.01, -0.635)][::side], 0.02)
-            kit.plate(f"door-main{side}", [(12.2, side * 1.62, -0.955), (13.6, side * 1.58, -0.905), (13.6, side * 1.02, -0.92), (12.2, side * 1.02, -0.965)][::side], 0.02)
+            (fore, aft, wide_out, wide_in), low = self.main_door, self.door_low
+            kit.plate(f"door-main{side}", [(fore, side * wide_out, low), (aft, side * (wide_out - 0.04), low + 0.05), (aft, side * wide_in, low + 0.035), (fore, side * wide_in, low - 0.01)][::side], 0.02)
             kit.plate(f"door-bay{side}", [(first, side * wide, self.belly - 0.012), (last, side * wide, self.belly - 0.012), (last, side * 0.006, self.belly - 0.012), (first, side * 0.006, self.belly - 0.012)][::side], 0.025)
+
+    def foreplane(self, slab):
+        slab("canard", [(1.0, 4.15, 7.35, 0.02), (2.0, 5.30, 7.25, 0.04), (2.85, 6.28, 7.13, 0.06), (2.95, 6.60, 7.02, 0.06)], 0, 1, 0.42)
 
     def controls(self):
         out = []
@@ -1164,7 +1172,7 @@ class F47:
             out += [
                 ([f"droop-{label}"], turn("flaps", *line(0.085, 3.02, 6.1), [(0, 0), (1, -20)])),
                 ([f"door-nose{side}"], turn("gear", (4, side * 0.34, -0.61), (1, 0, 0), [(0, 0), (0.35, side * 88), (1, side * 88)])),
-                ([f"door-main{side}"], turn("gear", (12.9, side * 1.61, -0.93), (1, 0, 0), [(0, 0), (0.35, side * 85), (1, side * 85)])),
+                ([f"door-main{side}"], turn("gear", ((self.main_door[0] + self.main_door[1]) / 2, side * (self.main_door[2] - 0.01), self.door_low + 0.025), (1, 0, 0), [(0, 0), (0.35, side * 85), (1, side * 85)])),
                 ([f"door-bay{side}"], turn("bay", (9, side * wide, self.belly), (1, 0, 0), [(0, 0), (1, side * 95)])),
             ]
         return out + gear_steps(self.nose_gear, self.main_gear, self.skin)
@@ -1238,6 +1246,114 @@ class F47:
         # Opposite to the elevons.
         "moves": [(["canard-?"], "turn", "elevator", (6.1, 0, 0.03), (0, 1, 0), [(-1, -0.24), (1, 0.24)])],
     }
+
+
+# ------------------------------------------------------------------ F/A-XX
+
+
+class Faxx(F47):
+    """The Navy's next fighter: Boeing's pictures show a very broad jet without
+    tails, its raised wings growing out of a chine round a shorter nose than the
+    F-47's, trapezoid intakes low on the sides and stout legs with twin nose
+    wheels. Sizes, belly, bay, hook and wing fold are our own guess."""
+
+    nose_gear, main_gear = (4.2, 0.36, 0.25), (13.0, 2.42, 0.56, 1.95, -0.10)
+    #: Long and wide enough for all the F-22N's bay stores, whose places it keeps.
+    bay = (6.85, 14.3, 1.42)
+    roof, main_door, door_low = -0.005, (12.3, 13.9, 2.28, 1.72), -0.19
+    INLET = [(5.45, 1.13, 0.60, -0.94, -0.02, -0.5, 3.4), (6.1, 1.11, 0.62, -0.955, -0.02, -0.5, 4.5), (6.85, 1.05, 0.64, -0.945, -0.04, -0.5, 6)]
+    duct = 0.9
+    #: A tall one-piece bubble.
+    CANOPY = [
+        (1.40, 0.22, 0.36, 0.52, 0.46, 2), (1.85, 0.40, 0.45, 1.03, 0.56, 2), (2.35, 0.50, 0.52, 1.44, 0.64, 2),
+        (2.95, 0.54, 0.57, 1.66, 0.71, 2), (3.5, 0.52, 0.6, 1.64, 0.75, 2), (4.05, 0.46, 0.6, 1.47, 0.76, 2),
+    ]
+
+    @staticmethod
+    def wing(y):
+        """More swept than the F-47's, raised, its rear edge a shallow W."""
+        lead = 6.9 + (y - 1.5) * 1.22 if y < 6.2 else 12.634 + (y - 6.2) * 2.6
+        trail = 17.3 + (y - 1.8) * 0.20 if y < 2.9 else 17.52 - (y - 2.9) * 0.56
+        return (y, lead, trail, (y - 1.5) * 0.085)
+
+    BODY = [
+        (0.0, 0, 0.005, -0.075, -0.065, -0.07, 1.7), (0.35, 0, 0.22, -0.20, 0.13, -0.05, 1.4), (0.9, 0, 0.47, -0.36, 0.36, -0.04, 1.2),
+        (1.6, 0, 0.75, -0.50, 0.58, -0.02, 1.08), (2.6, 0, 1.10, -0.64, 0.82, 0, 0.98), (3.6, 0, 1.42, -0.72, 0.95, 0, 0.94),
+        (4.6, 0, 1.70, -0.76, 0.98, 0, 0.94), (6.0, 0, 1.98, -0.76, 0.93, 0, 1.0), (8.0, 0, 2.2, -0.72, 0.82, 0, 1.15),
+        (11.0, 0, 2.6, -0.70, 0.70, 0, 1.2), (14.0, 0, 2.6, -0.58, 0.54, 0, 1.25), (15.9, 0, 2.5, -0.30, 0.22, 0, 1.3),
+    ]
+    KEEL = [
+        (5.9, 0, 1.70, -0.95, -0.02, -0.5, 7), (14.4, 0, 1.70, -0.95, -0.02, -0.5, 7), (15.2, 0, 1.62, -0.72, -0.02, -0.38, 6),
+        (16.6, 0, 1.36, -0.16, -0.05, -0.10, 5),
+    ]
+
+    def foreplane(self, slab):
+        # No foreplane: the chine runs out into the wing's root.
+        slab("root", [(1.4, 3.7, 9.0, 0.0), (1.7, 4.9, 9.0, 0.0), (1.9, 6.2, 9.0, 0.02), (2.3, 7.75, 9.2, 0.065)], 0, 1, 0.20)
+
+    def draw(self):
+        super().draw()
+        kit.meshes[:] = [m for m in kit.meshes if "frame-0" not in m.names]
+        for mesh in kit.meshes:
+            if "hood" in mesh.names or "headup" in mesh.names:
+                mesh.points = np.array(mesh.points, float) + [0.26, 0, -0.14]
+        kit.tube("hook", (14.9, 0, -0.74), (16.9, 0, -0.10), 0.045, color=(0.86, 0.86, 0.84))
+        kit.tube("hook", (16.82, 0, -0.10), (17.02, 0, -0.20), 0.07, color=(0.25, 0.25, 0.26))
+
+    def controls(self):
+        return super().controls() + [(["hook"], turn("hook", (14.9, 0, -0.74), (0, 1, 0), [(0, 0), (1, 46)]))]
+
+    def paint(self):
+        grey, dark, under, line, ink = (152, 158, 162), (128, 135, 141), (168, 173, 176), (88, 93, 98), (92, 98, 104)
+        ribs = (1.0, 4.6, 5.9, 7.4, 8.9, 10.4, 11.9, 13.4, 14.9, 15.7)
+
+        def scene(view, at, kind):
+            d = ImageDraw.Draw(view)
+            if kind in ("left", "right"):
+                lines = [[at(x, 1.1), at(x, -0.95)] for x in ribs]
+                lines += [box(at, *b) for b in ((0.95, -0.2, 0.35, 0.16), (2.4, -0.3, 0.45, 0.2), (3.6, -0.25, 0.4, 0.2))]
+                joints(view, lines, line, 110)
+            else:
+                tone = grey if kind == "top" else under
+                d.rectangle((*at(-0.8, -9), *at(19.5, 9)), fill=tone)
+                # Darker coatings: the nose, the edges and the walkways.
+                d.rectangle((*at(-0.8, -2), *at(0.95, 2)), fill=dark)
+                for s in (-1, 1):
+                    edge = lambda y, k: (self.wing(y)[1] + (self.wing(y)[2] - self.wing(y)[1]) * k, s * y)
+                    d.polygon([at(3.3, s * 1.5), at(6.9, s * 2.2), at(*edge(6.2, 0)), at(*edge(6.7, 0)), at(*edge(6.7, 0.12)), at(*edge(6.1, 0.085)), at(*edge(2.2, 0.05)), at(3.3, s * 1.28)], fill=dark)
+                if kind == "top":
+                    d.rectangle((*at(1.45, -0.44), *at(4.03, 0.44)), fill=(38, 40, 42))
+                    d.polygon([at(0.75, -0.15), at(1.5, -0.27), at(1.5, 0.27), at(0.75, 0.15)], fill=(58, 60, 63))
+                lines = [[at(x, -1.7), at(x, 1.7)] for x in ribs]
+                for s in (-1, 1):
+                    edge = lambda y, k: (self.wing(y)[1] + (self.wing(y)[2] - self.wing(y)[1]) * k, s * y)
+                    lines += [[at(*edge(2.4, k)), at(*edge(6.2, k))] for k in (0.085, 0.36, 0.62)]
+                    lines += [[at(*edge(y, 0.085)), at(*edge(y, 0.84))] for y in (3.3, 6.0)]
+                    # The fold: a double seam and its hinge covers.
+                    fold = [[at(*edge(y, 0.02)), at(*edge(y, 0.84))] for y in (4.54, 4.60)]
+                    lines += fold + fold
+                    lines += [box(at, edge(4.57, k)[0], s * 4.57 - 0.13, 0.5, 0.26) for k in (0.2, 0.42, 0.66)]
+                    if kind == "bottom":
+                        first, last, wide = self.bay
+                        lines += [box(at, first, min(0, s * wide), last - first, wide), box(at, 12.3, min(s * 1.72, s * 2.28), 1.6, 0.56)]
+                joints(view, lines, line, 130 if kind == "top" else 190)
+
+            def letters(view, at):
+                size = lambda m: int(m * kit.SCALE)
+                if kind in ("left", "right"):
+                    kit.stamp(view, "100", *at(2.3, -0.24), size(0.24), ink)
+                    kit.stamp(view, "RESCUE", *at(2.6, 0.12), size(0.06), ink)
+                    kit.stamp(view, "NAVY", *at(9.6, 0.36), size(0.30), ink)
+                elif kind == "top":
+                    ghost_star(view, *at(13.4, -3.65), size(0.36), (84, 90, 97), grey)
+                else:
+                    ghost_star(view, *at(13.4, 3.65), size(0.36), (100, 106, 112), under)
+            return letters
+
+        return pictures(grey, scene, 53)
+
+    config = {**F47.config, "stem": "faxx", "glass_color": (0.30, 0.25, 0.13)}
+    config.pop("moves")
 
 
 # ----------------------------------------------------------- XR-10 Nightjar
@@ -1381,7 +1497,7 @@ class Nightjar:
     }
 
 
-PLANES = {"x29": ("X-29", X29), "x31": ("X-31", X31), "x32": ("X-32", X32), "yak141": ("Yak-141", Yak141), "f47": ("F-47", F47), "xr10": ("XR-10 Nightjar", Nightjar)}
+PLANES = {"x29": ("X-29", X29), "x31": ("X-31", X31), "x32": ("X-32", X32), "yak141": ("Yak-141", Yak141), "f47": ("F-47", F47), "faxx": ("F/A-XX", Faxx), "xr10": ("XR-10 Nightjar", Nightjar)}
 
 
 def main():

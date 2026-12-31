@@ -40,7 +40,7 @@ shading, pilots and paint corrections added.
 | f35a, f35b, f35c | F-35B; the F-35C's larger wing shaped here | Petar Jedvaj, Detlef Faber, F-GTUX, Stuart Cassie, Gary Brown | GPL, version 3 text supplied |
 | sr71 | SR-71 | Emmanuel Baranger | GPL, version 2 text supplied |
 | f29, ast, f31, y141 | X-29, X-32 (after the game's own design), X-31 and Yak-141 | drawn here, no open model found | GPL-3.0 |
-| f47, xr10 | F-47 (shape after pictures its makers have shown, sizes and belly our own guess) and XR-10 Nightjar (our own invention) | drawn here | GPL-3.0 |
+| f47, faxx, xr10 | F-47 and F/A-XX (shapes after pictures their makers have shown, sizes and bellies our own guess) and XR-10 Nightjar (our own invention) | drawn here | GPL-3.0 |
 | raf | "Dassault Rafale" body, fin, canopy and nozzles; wings, controls, wheels and paint made here | andertan, cut into parts by Benjamin Petit (github.com/benjaminpetit2006-glitch/atlas-avions) | CC BY 4.0 |
 | su25 | Su-25 | Petar Jedvaj, Stuart Cassie, Raptor, Gary Brown | GPL, version 3 |
 | su27, su35 | Su-27SK; canards and taller fins for the first Su-35 added here | yanes19 and the FGUK team (github.com/yanes19/SU-27SK) | GPL, version 2 text supplied |

@@ -69,6 +69,17 @@ The hook is omitted on damaged bodies, which retain their existing static rig.
 This is device presentation and control, without new carrier arrestment physics.
 The earlier authored shank-and-shoe geometry is retired.
 
+## Detailed model
+
+Adam asked on 2026-12-31 for a model of its own instead of the F-22's. **Our
+drawing** (`Faxx` in `tools/make_drawn_models.py`, file `faxx`) follows what
+Boeing's 2026 pictures of the chosen aircraft show: broad,
+tailless, raised wings, no foreplane to be seen, trapezoid intakes low on the
+sides, a tall one-piece canopy, a sharp chine, twin nose wheels. Sizes, belly, bay, hook, fold lines
+and paint are guesses. One belly bay encloses all the F-22N's bay stores at
+their existing places. Two leaves near each wingtip open for rudder and brake.
+The imported split flaps remain the look where the detailed model is not drawn.
+
 Validation: [implementation baseline](../baselines/fa-xx.md).
 
 Developer reuse: [source kit and original-game mod limits](../fa-xx-developer-kit.md).

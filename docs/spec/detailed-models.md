@@ -5,10 +5,12 @@ It changes no gameplay, collision, hardpoint or damage numbers.
 
 An aircraft may have one detailed exterior in `assets/aircraft/models/`:
 `<shape stem>.hdm` and the JPEG skins it names. When present it replaces the
-imported exterior while the aircraft is intact, within 12000 ft of the camera
+imported exterior within 12000 ft of the camera
 (fitted), and when smooth weather is on. Engine flames still come from the
-imported shape, as do damaged bodies, fragments and distant aircraft. The F-22N
-and F/A-XX use the F-22A's model when they have none. Without the files the
+imported shape, as do distant aircraft. A destroyed aircraft keeps its detailed
+model, whole, until it hits the ground or bursts; the imported damaged body and
+its broken-off piece show only where no detailed model does (Adam, 2026-12-31).
+The F-22N uses the F-22A's model when it has none. Without the files the
 imported exterior is drawn as before.
 
 Models hold no retail data. Those in use are FlightGear aircraft, converted by

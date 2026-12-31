@@ -665,8 +665,9 @@ impl Airframe {
             })
         })
     }
-    /// Whether an intact aircraft here is drawn with its detailed model. The
-    /// stepped compatibility look keeps the imported exterior.
+    /// Whether an aircraft here is drawn with its detailed model, also while
+    /// it falls destroyed. The stepped compatibility look keeps the imported
+    /// exterior.
     pub fn shows_detail(
         &self,
         s: &crate::flight::State,
@@ -675,7 +676,6 @@ impl Airframe {
     ) -> bool {
         self.detailed.is_some()
             && scenery.smooth_weather
-            && s.damage_fraction < 1.
             && distance_squared(camera, s) < DETAILED_RANGE * DETAILED_RANGE
     }
     /// The detailed model's underside near `height` over a point, all in feet
@@ -868,7 +868,18 @@ impl Airframe {
         let model_scale = self.animation_scale();
         let at = scenery.local(s.position);
         let hornet_rig = self.profile.id.base() == tore_formats::aircraft::AircraftId::F18;
-        let damaged = if fragment {
+        // A detailed model stays whole while its wreck falls: the imported
+        // damaged body and its broken-off piece do not match it.
+        let detailed = self
+            .detailed
+            .as_ref()
+            .filter(|_| self.shows_detail(s, camera, scenery));
+        if fragment && detailed.is_some() {
+            return result;
+        }
+        let damaged = if detailed.is_some() {
+            None
+        } else if fragment {
             crate::damage_art::DamageArt::variant(self.profile.id, s.damage_variant)
         } else {
             crate::damage_art::DamageArt::body_variant(
@@ -891,10 +902,6 @@ impl Airframe {
         };
         let mut faces = self.transformed_faces(shape, s, damaged.is_some());
         let away = distance_squared(camera, s);
-        let detailed = self
-            .detailed
-            .as_ref()
-            .filter(|_| damaged.is_none() && self.shows_detail(s, camera, scenery));
         // Too large on screen for the spotting aid to outline.
         let near = f64::from(self.visual_extent() * 1.7320508 * camera.zoom)
             > 2. * OUTLINE_FRACTION * away.sqrt();
@@ -938,7 +945,7 @@ impl Airframe {
             }
             // Temporarily keep surviving aircraft visually intact. Regional
             // damage still drives flight penalties and component failures.
-            let surfaces = if fragment || s.damage_fraction < 1. {
+            let surfaces = if fragment || detailed.is_some() || s.damage_fraction < 1. {
                 vec![f]
             } else {
                 self.damage_art.surfaces(&f, &s.damage_regions, model_scale)

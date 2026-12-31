@@ -385,6 +385,9 @@ impl AircraftId {
     ];
     /// The detailed exterior's file name; [`Self::stem`]'s is the fallback.
     pub fn model_stem(self) -> &'static str {
+        if self == Self::Faxx {
+            return "faxx";
+        }
         variants::of(self).map_or(self.stem(), |v| v.key)
     }
     pub const SELECTABLE: [Self; 82] = [
